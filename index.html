@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>美東冬日之旅・當地快記與分帳模組</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+            serif: ['"Noto Serif TC"', 'serif'],
+            script: ['"Dancing Script"', 'cursive'],
+          },
+          colors: {
+            cream: '#FAF8F5',
+            sand: '#F4EFE6',
+            card: '#FFFDF9',
+            ink: '#3A3532',
+            muted: '#7A726B',
+            walnut: '#8C6D53',
+            forest: '#3B6E52',
+            terracotta: '#9C5A25',
+            linewarm: '#E6E1D8',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #3A3532;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 隱藏數字輸入框上下箭頭以利行動裝置順暢輸入 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* 儲存成功脈衝回饋 */
+    @keyframes popFeedback {
+      0% { transform: scale(0.985); }
+      50% { transform: scale(1.015); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popFeedback 0.28s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#3B6E52]/15 selection:text-[#3B6E52]">
+  <div id="app" class="mx-auto max-w-xl px-3.5 py-5 sm:px-6 sm:py-7 space-y-5">
+    <!-- 頂部手帳標題列 -->
+    <header class="rounded-2xl bg-sand border border-linewarm px-4 py-4 shadow-xs">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-forest"></span>
+            <span class="text-xs font-semibold tracking-wider text-walnut uppercase">US Winter Trip · Quick Ledger</span>
+          </div>
+          <h1 class="mt-1 font-serif text-xl sm:text-2xl font-bold tracking-tight text-ink">
+            記帳小本本
+          </h1>
+          <p class="mt-0.5 text-xs sm:text-sm text-muted">
+            買完馬上記，事後不忘記
+          </p>
+        </div>
+        <div class="text-right shrink-0">
+          <span class="font-script text-xl text-terracotta block leading-none">Ruby &amp; Terence</span>
+          <span class="text-[11px] text-muted mt-1 inline-block">12/18 – 01/04</span>
+        </div>
+      </div>
+
+      <!-- 匯率設定列 -->
+      <div class="mt-3.5 pt-3 border-t border-linewarm/80 flex flex-wrap items-center justify-between gap-2">
+        <label for="rateInput" class="flex items-center gap-2 text-xs sm:text-sm font-medium text-ink">
+          <span>USD → TWD 匯率</span>
+          <span class="text-[11px] text-muted">(即時換算台幣)</span>
+        </label>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-semibold text-walnut">1 USD =</span>
+          <input
+            id="rateInput"
+            type="number"
+            step="0.05"
+            min="1"
+            max="100"
+            value="32.5"
+            class="w-20 rounded-xl border border-linewarm bg-card px-2.5 py-1.5 text-right text-sm font-semibold text-ink focus:border-forest focus:outline-none"
+          />
+          <span class="text-xs font-medium text-muted">TWD</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 1. 總覽與分帳結算儀表板 -->
+    <section aria-label="分帳結算與花費總覽" class="space-y-3">
+      <!-- 共同平分結算橫幅 -->
+      <div id="settlementBanner" class="rounded-2xl border border-forest/30 bg-card p-4 shadow-xs transition-colors">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-forest/12 px-2.5 py-1 text-xs font-semibold text-forest">
+            <span>⚖️</span>
+            <span>共同平分結算（僅算共同支出）</span>
+          </span>
+          <span id="sharedTotalLabel" class="text-xs font-medium text-muted">共同總計 $0.00</span>
+        </div>
+        <p id="settlementText" class="mt-2.5 text-base sm:text-lg font-bold text-ink leading-snug">
+          目前共同帳目已結清
+        </p>
+        <p id="settlementDetail" class="mt-1 text-xs text-muted">
+          選「共同平分」的項目會自動計算雙方墊付差額，個人紀念品不會混入。
+        </p>
+      </div>
+
+      <!-- 個人花費（不平分）＋ 整趟總花費 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="rounded-2xl bg-card border border-linewarm p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-terracotta">🛍️ Ruby 個人（不平分）</span>
+          </div>
+          <div id="rubyPersonalUsd" class="mt-1.5 text-lg font-bold text-ink">$0.00</div>
+          <div id="rubyPersonalTwd" class="text-xs text-muted">約 NT$ 0</div>
+        </div>
+
+        <div class="rounded-2xl bg-card border border-linewarm p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-walnut">🛍️ Terence 個人（不平分）</span>
+          </div>
+          <div id="terencePersonalUsd" class="mt-1.5 text-lg font-bold text-ink">$0.00</div>
+          <div id="terencePersonalTwd" class="text-xs text-muted">約 NT$ 0</div>
+        </div>
+
+        <div class="rounded-2xl bg-sand border border-linewarm p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-forest">🧾 當地記帳總花費</span>
+          </div>
+          <div id="grandTotalUsd" class="mt-1.5 text-lg font-bold text-ink">$0.00</div>
+          <div id="grandTotalTwd" class="text-xs text-muted">約 NT$ 0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 點點點快記面板 -->
+    <section id="quickLogCard" aria-label="快速記帳面板" class="rounded-2xl bg-card border border-linewarm p-4 sm:p-5 shadow-xs space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-ink flex items-center gap-1.5">
+            <span>⚡</span>
+            <span>點點點・立即記一筆</span>
+          </h2>
+          <p class="text-xs text-muted mt-0.5">點日期、歸屬、分類與金額就能存，不用打字也行</p>
+        </div>
+        <span id="liveTwdPreview" class="rounded-xl bg-sand px-2.5 py-1 text-xs font-semibold text-walnut">
+          ≈ NT$ 0
+        </span>
+      </div>
+
+      <!-- 日期快選 + 日期輸入 -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-muted">1. 哪一天</span>
+          <input
+            id="dateInput"
+            type="date"
+            value="2026-12-30"
+            class="rounded-xl border border-linewarm bg-cream px-2.5 py-1 text-xs font-medium text-ink focus:border-forest focus:outline-none"
+          />
+        </div>
+        <div id="quickDatePills" class="flex flex-wrap gap-1.5">
+          <button type="button" data-date="2026-12-30" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
+            今天 12/30
+          </button>
+          <button type="button" data-date="2026-12-31" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
+            12/31 跨年
+          </button>
+          <button type="button" data-date="2026-12-25" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
+            12/25 聖誕
+          </button>
+          <button type="button" data-date="2026-12-18" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
+            12/18 出發
+          </button>
+          <button type="button" data-date="2027-01-03" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
+            01/03 返程
+          </button>
+        </div>
+      </div>
+
+      <!-- 歸屬規則（共同平分 vs 個人不平分） -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-muted">2. 怎麼分帳</span>
+          <span id="scopeHint" class="text-[11px] font-medium text-forest">兩人各半，列入分帳結算</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            id="scopeSharedBtn"
+            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
+          >
+            <span>🤝</span>
+            <span>共同平分</span>
+          </button>
+          <button
+            type="button"
+            id="scopePersonalBtn"
+            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
+          >
+            <span>🛍️</span>
+            <span>個人（不平分）</span>
+          </button>
+        </div>
+
+        <!-- 當選擇「個人（不平分）」時，可快速切換是誰自己亂買 -->
+        <div id="personalOwnerRow" class="hidden rounded-xl bg-sand/80 border border-linewarm px-3 py-2 flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-terracotta">這是誰的個人花費？</span>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              id="personalOwnerRubyBtn"
+              class="rounded-lg border px-3 py-1 text-xs font-bold transition"
+            >
+              Ruby 個人
+            </button>
+            <button
+              type="button"
+              id="personalOwnerTerenceBtn"
+              class="rounded-lg border px-3 py-1 text-xs font-bold transition"
+            >
+              Terence 個人
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 誰先付錢 -->
+      <div class="space-y-2">
+        <span class="text-xs font-semibold text-muted block">3. 誰先付錢</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            id="payerRubyBtn"
+            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
+          >
+            <span>💳</span>
+            <span>Ruby 付</span>
+          </button>
+          <button
+            type="button"
+            id="payerTerenceBtn"
+            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
+          >
+            <span>💳</span>
+            <span>Terence 付</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 分類快選 -->
+      <div class="space-y-2">
+        <span class="text-xs font-semibold text-muted block">4. 什麼類別</span>
+        <div id="categoryPills" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+          <button type="button" data-cat="餐飲" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5">
+            <span>🍽️</span>
+            <span>餐飲</span>
+          </button>
+          <button type="button" data-cat="交通" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5">
+            <span>🚇</span>
+            <span>交通</span>
+          </button>
+          <button type="button" data-cat="門票" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5">
+            <span>🎟️</span>
+            <span>門票</span>
+          </button>
+          <button type="button" data-cat="購物/紀念品" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5">
+            <span>🎁</span>
+            <span>購物/紀念品</span>
+          </button>
+          <button type="button" data-cat="點心/咖啡" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5 col-span-2 sm:col-span-1">
+            <span>☕</span>
+            <span>點心/咖啡</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 金額輸入 + 累加快捷鍵 -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="amountInput" class="text-xs font-semibold text-muted">5. 金額（USD 美金）</label>
+          <button
+            type="button"
+            id="clearAmountBtn"
+            class="text-xs font-semibold text-terracotta hover:underline px-1.5 py-0.5"
+          >
+            清除金額
+          </button>
+        </div>
+        <div class="relative flex items-center">
+          <span class="pointer-events-none absolute left-3.5 text-lg font-bold text-walnut">$</span>
+          <input
+            id="amountInput"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            min="0"
+            placeholder="0.00"
+            class="w-full rounded-2xl border-2 border-linewarm bg-cream pl-8 pr-16 py-3 text-2xl font-bold text-ink placeholder:text-muted/40 focus:border-forest focus:bg-card focus:outline-none"
+          />
+          <span class="pointer-events-none absolute right-3.5 text-xs font-bold text-muted">USD</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button type="button" data-add="1" class="add-amt-btn rounded-xl border border-linewarm bg-sand py-2 text-xs font-bold text-ink hover:border-forest active:scale-95 transition">+$1</button>
+          <button type="button" data-add="5" class="add-amt-btn rounded-xl border border-linewarm bg-sand py-2 text-xs font-bold text-ink hover:border-forest active:scale-95 transition">+$5</button>
+          <button type="button" data-add="10" class="add-amt-btn rounded-xl border border-linewarm bg-sand py-2 text-xs font-bold text-ink hover:border-forest active:scale-95 transition">+$10</button>
+          <button type="button" data-add="20" class="add-amt-btn rounded-xl border border-linewarm bg-sand py-2 text-xs font-bold text-ink hover:border-forest active:scale-95 transition">+$20</button>
+          <button type="button" id="resetZeroBtn" class="rounded-xl border border-linewarm bg-cream py-2 text-xs font-semibold text-muted hover:text-ink active:scale-95 transition">歸零</button>
+        </div>
+      </div>
+
+      <!-- 項目快選標籤 + 選填名稱/備註 -->
+      <div class="space-y-2">
+        <span class="text-xs font-semibold text-muted block">6. 項目快選（可不打字，直接點標籤）</span>
+        <div id="quickTitlePills" class="flex flex-wrap gap-1.5">
+          <button type="button" data-title="紀念品" class="title-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">紀念品</button>
+          <button type="button" data-title="午餐" class="title-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">午餐</button>
+          <button type="button" data-title="晚餐" class="title-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">晚餐</button>
+          <button type="button" data-title="咖啡" class="title-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">咖啡</button>
+          <button type="button" data-title="地鐵/Uber" class="title-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">地鐵/Uber</button>
+          <button type="button" data-title="超市" class="title-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">超市</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <input
+            id="titleInput"
+            type="text"
+            placeholder="項目名稱（選填，預設帶入標籤或類別）"
+            class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-forest focus:bg-card focus:outline-none"
+          />
+          <input
+            id="noteInput"
+            type="text"
+            placeholder="隨手備註（選填，例如：MoMA 商店）"
+            class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-forest focus:bg-card focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- 儲存主按鈕 -->
+      <button
+        type="button"
+        id="saveExpenseBtn"
+        class="w-full rounded-2xl bg-forest py-3.5 px-4 text-base font-bold text-white shadow-xs hover:bg-[#315c44] active:scale-[0.99] transition flex items-center justify-center gap-2"
+      >
+        <span>＋</span>
+        <span>立即記一筆</span>
+      </button>
+
+      <!-- 行內訊息提示列（不使用 alert） -->
+      <div id="toastBanner" class="hidden rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-medium"></div>
+    </section>
+
+    <!-- 3. 明細篩選、匯出與資料管理 -->
+    <section aria-label="記帳明細與匯出" class="rounded-2xl bg-card border border-linewarm p-4 sm:p-5 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-ink">📒 當地記帳明細</h2>
+          <p id="filteredSummaryText" class="text-xs text-muted mt-0.5">共 0 筆紀錄</p>
+        </div>
+
+        <!-- 匯出與資料操作 -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            id="copySheetBtn"
+            class="rounded-xl border border-forest/40 bg-forest/10 px-3 py-1.5 text-xs font-bold text-forest hover:bg-forest/20 transition"
+          >
+            📋 複製明細（貼上 Google Sheet）
+          </button>
+          <button
+            type="button"
+            id="exportCsvBtn"
+            class="rounded-xl border border-linewarm bg-sand px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-walnut transition"
+          >
+            匯出 CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- 篩選分頁與類別搜尋 -->
+      <div class="space-y-2">
+        <div id="filterTabs" class="grid grid-cols-4 gap-1.5 rounded-xl bg-sand p-1 border border-linewarm">
+          <button type="button" data-filter="all" class="filter-tab rounded-lg py-1.5 text-xs font-bold transition">全部</button>
+          <button type="button" data-filter="shared" class="filter-tab rounded-lg py-1.5 text-xs font-bold transition">共同平分</button>
+          <button type="button" data-filter="ruby_personal" class="filter-tab rounded-lg py-1.5 text-xs font-bold transition">Ruby 個人</button>
+          <button type="button" data-filter="terence_personal" class="filter-tab rounded-lg py-1.5 text-xs font-bold transition">Terence 個人</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <select
+            id="categoryFilterSelect"
+            aria-label="依類別篩選"
+            class="rounded-xl border border-linewarm bg-cream px-2.5 py-1.5 text-xs font-medium text-ink focus:border-forest focus:outline-none"
+          >
+            <option value="all">所有類別</option>
+            <option value="餐飲">🍽️ 餐飲</option>
+            <option value="交通">🚇 交通</option>
+            <option value="門票">🎟️ 門票</option>
+            <option value="購物/紀念品">🎁 購物/紀念品</option>
+            <option value="點心/咖啡">☕ 點心/咖啡</option>
+          </select>
+
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="搜尋項目或備註..."
+            class="flex-1 min-w-0 rounded-xl border border-linewarm bg-cream px-3 py-1.5 text-xs text-ink placeholder:text-muted/60 focus:border-forest focus:bg-card focus:outline-none"
+          />
+
+          <button
+            type="button"
+            id="toggleSampleBtn"
+            class="rounded-xl border border-linewarm bg-cream px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-ink transition shrink-0"
+            title="載入示範資料或清空重設"
+          >
+            示範/清空
+          </button>
+        </div>
+      </div>
+
+      <!-- 明細列表 -->
+      <div id="expenseList" class="space-y-2.5"></div>
+    </section>
+  </div>
+
+  <!-- 編輯既有記帳項目彈窗（Modal） -->
+  <div
+    id="editModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-ink/45 backdrop-blur-[1px] p-3.5 sm:p-5"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="editModalTitle"
+  >
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-linewarm bg-card p-4 sm:p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-linewarm pb-3">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-walnut/12 text-walnut">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+              <path d="m15 5 4 4"></path>
+            </svg>
+          </span>
+          <h3 id="editModalTitle" class="text-base font-bold text-ink">修改記帳紀錄</h3>
+        </div>
+        <button
+          type="button"
+          id="closeEditModalBtn"
+          class="rounded-xl px-2.5 py-1 text-xs font-semibold text-muted hover:bg-sand hover:text-ink transition"
+          aria-label="關閉編輯視窗"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="editDateInput" class="block text-xs font-semibold text-muted mb-1">日期</label>
+            <input
+              id="editDateInput"
+              type="date"
+              class="w-full rounded-xl border border-linewarm bg-cream px-2.5 py-2 text-xs font-medium text-ink focus:border-forest focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="editAmountInput" class="block text-xs font-semibold text-muted mb-1">金額（USD）</label>
+            <input
+              id="editAmountInput"
+              type="number"
+              inputmode="decimal"
+              step="0.01"
+              min="0"
+              class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-sm font-bold text-ink focus:border-forest focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-muted mb-1.5">分帳歸屬</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="editScopeSharedBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">
+              🤝 共同平分
+            </button>
+            <button type="button" id="editScopePersonalBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">
+              🛍️ 個人（不平分）
+            </button>
+          </div>
+          <div id="editPersonalOwnerRow" class="hidden mt-2 rounded-xl bg-sand/80 border border-linewarm px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-terracotta">個人歸屬</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="editOwnerRubyBtn" class="rounded-lg border px-2.5 py-1 text-xs font-bold transition">Ruby 個人</button>
+              <button type="button" id="editOwnerTerenceBtn" class="rounded-lg border px-2.5 py-1 text-xs font-bold transition">Terence 個人</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-muted mb-1.5">誰先付錢</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="editPayerRubyBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">💳 Ruby 付</button>
+            <button type="button" id="editPayerTerenceBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">💳 Terence 付</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="editCategorySelect" class="block text-xs font-semibold text-muted mb-1">類別</label>
+            <select
+              id="editCategorySelect"
+              class="w-full rounded-xl border border-linewarm bg-cream px-2.5 py-2 text-xs font-semibold text-ink focus:border-forest focus:outline-none"
+            >
+              <option value="餐飲">🍽️ 餐飲</option>
+              <option value="交通">🚇 交通</option>
+              <option value="門票">🎟️ 門票</option>
+              <option value="購物/紀念品">🎁 購物/紀念品</option>
+              <option value="點心/咖啡">☕ 點心/咖啡</option>
+            </select>
+          </div>
+          <div>
+            <label for="editTitleInput" class="block text-xs font-semibold text-muted mb-1">項目名稱</label>
+            <input
+              id="editTitleInput"
+              type="text"
+              class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-xs font-medium text-ink focus:border-forest focus:bg-card focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="editNoteInput" class="block text-xs font-semibold text-muted mb-1">備註（可事後加註或修改）</label>
+          <input
+            id="editNoteInput"
+            type="text"
+            placeholder="補充店家、地點或紀念品細節..."
+            class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-xs text-ink placeholder:text-muted/60 focus:border-forest focus:bg-card focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div id="editModalError" class="hidden rounded-xl border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-xs font-semibold text-terracotta"></div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button
+          type="button"
+          id="cancelEditModalBtn"
+          class="rounded-xl border border-linewarm bg-cream px-4 py-2 text-xs font-bold text-muted hover:text-ink transition"
+        >
+          取消
+        </button>
+        <button
+          type="button"
+          id="saveEditModalBtn"
+          class="rounded-xl bg-forest px-4 py-2 text-xs font-bold text-white hover:bg-[#315c44] transition"
+        >
+          儲存修改
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'us_winter_trip_quick_ledger_v1';
+      const RATE_KEY = 'us_winter_trip_usd_twd_rate_v1';
+
+      const CATEGORY_ICONS = {
+        '餐飲': '🍽️',
+        '交通': '🚇',
+        '門票': '🎟️',
+        '購物/紀念品': '🎁',
+        '點心/咖啡': '☕',
+      };
+
+      // 預設示範資料（方便一打開就看到共同分帳與個人紀念品如何區分）
+      const SAMPLE_ITEMS = [
+        {
+          id: 'sample-1',
+          date: '2026-12-30',
+          scope: 'shared', // 'shared' | 'personal'
+          personalOwner: null, // 'Ruby' | 'Terence' when scope === 'personal'
+          payer: 'Ruby', // 'Ruby' | 'Terence'
+          category: '餐飲',
+          title: '午餐',
+          note: 'Benjamin Prime 商業午餐',
+          amountUsd: 96.0,
+        },
+        {
+          id: 'sample-2',
+          date: '2026-12-30',
+          scope: 'personal',
+          personalOwner: 'Ruby',
+          payer: 'Ruby',
+          category: '購物/紀念品',
+          title: '紀念品',
+          note: '自己亂買的布魯克林大橋磁鐵與小飾品',
+          amountUsd: 24.5,
+        },
+        {
+          id: 'sample-3',
+          date: '2026-12-30',
+          scope: 'personal',
+          personalOwner: 'Terence',
+          payer: 'Terence',
+          category: '購物/紀念品',
+          title: '紀念品',
+          note: '爵士俱樂部黑膠/徽章自己收藏',
+          amountUsd: 18.0,
+        },
+        {
+          id: 'sample-4',
+          date: '2026-12-30',
+          scope: 'shared',
+          personalOwner: null,
+          payer: 'Terence',
+          category: '交通',
+          title: '地鐵/Uber',
+          note: 'OMNY 地鐵與晚間接駁',
+          amountUsd: 22.0,
+        },
+        {
+          id: 'sample-5',
+          date: '2026-12-31',
+          scope: 'shared',
+          personalOwner: null,
+          payer: 'Ruby',
+          category: '點心/咖啡',
+          title: '咖啡',
+          note: '跨年夜暖身熱拿鐵與可頌',
+          amountUsd: 16.5,
+        },
+      ];
+
+      // 應用程式狀態
+      const state = {
+        rate: loadRate(),
+        items: loadItems(),
+        // 快記表單目前選擇
+        form: {
+          date: '2026-12-30',
+          scope: 'shared', // 'shared' | 'personal'
+          personalOwner: 'Ruby', // 'Ruby' | 'Terence'
+          payer: 'Ruby', // 'Ruby' | 'Terence'
+          category: '餐飲',
+          amount: '',
+          quickTitle: '',
+          title: '',
+          note: '',
+        },
+        // 列表篩選狀態
+        filter: 'all', // 'all' | 'shared' | 'ruby_personal' | 'terence_personal'
+        categoryFilter: 'all',
+        search: '',
+        // 編輯彈窗草稿狀態
+        editingId: null,
+        editDraft: {
+          date: '2026-12-30',
+          scope: 'shared',
+          personalOwner: 'Ruby',
+          payer: 'Ruby',
+          category: '餐飲',
+          title: '',
+          note: '',
+          amount: '',
+        },
+      };
+
+      function loadRate() {
+        try {
+          const saved = localStorage.getItem(RATE_KEY);
+          const parsed = parseFloat(saved);
+          return Number.isFinite(parsed) && parsed > 0 ? parsed : 32.5;
+        } catch (err) {
+          return 32.5;
+        }
+      }
+
+      function saveRate(val) {
+        try {
+          localStorage.setItem(RATE_KEY, String(val));
+        } catch (err) {
+          // 忽略儲存限制錯誤
+        }
+      }
+
+      function loadItems() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw === null) {
+            return SAMPLE_ITEMS.slice();
+          }
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : SAMPLE_ITEMS.slice();
+        } catch (err) {
+          return SAMPLE_ITEMS.slice();
+        }
+      }
+
+      function saveItems() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+        } catch (err) {
+          showToast('儲存空間受限，資料仍可於本頁使用', 'warn');
+        }
+      }
+
+      function formatUsd(num) {
+        const val = Number.isFinite(num) ? num : 0;
+        return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function formatTwd(usdAmount) {
+        const rate = getActiveRate();
+        const twd = Math.round((Number.isFinite(usdAmount) ? usdAmount : 0) * rate);
+        return 'NT$ ' + twd.toLocaleString('zh-TW');
+      }
+
+      function getActiveRate() {
+        const parsed = parseFloat(state.rate);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 32.5;
+      }
+
+      let toastTimer = null;
+      function showToast(message, type = 'success') {
+        const el = document.getElementById('toastBanner');
+        if (!el) return;
+        el.classList.remove('hidden', 'border-forest/40', 'bg-forest/10', 'text-forest', 'border-terracotta/40', 'bg-terracotta/10', 'text-terracotta');
+        if (type === 'error' || type === 'warn') {
+          el.classList.add('border-terracotta/40', 'bg-terracotta/10', 'text-terracotta');
+        } else {
+          el.classList.add('border-forest/40', 'bg-forest/10', 'text-forest');
+        }
+        el.textContent = message;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 2600);
+      }
+
+      // 計算儀表板與分帳結算（只算 scope === 'shared'）
+      function computeSummary(items) {
+        let sharedTotalUsd = 0;
+        let rubyPaidSharedUsd = 0;
+        let terencePaidSharedUsd = 0;
+        let rubyPersonalUsd = 0;
+        let terencePersonalUsd = 0;
+
+        for (const it of items) {
+          const amt = Number(it.amountUsd) || 0;
+          if (it.scope === 'personal') {
+            if (it.personalOwner === 'Terence') {
+              terencePersonalUsd += amt;
+            } else {
+              rubyPersonalUsd += amt;
+            }
+          } else {
+            sharedTotalUsd += amt;
+            if (it.payer === 'Terence') {
+              terencePaidSharedUsd += amt;
+            } else {
+              rubyPaidSharedUsd += amt;
+            }
+          }
+        }
+
+        // 每人應負擔共同支出的一半：
+        // Ruby 淨墊付額 = rubyPaidSharedUsd - (sharedTotalUsd / 2) = (rubyPaidSharedUsd - terencePaidSharedUsd) / 2
+        // 若 netRuby > 0，代表 Ruby 多墊了錢，Terence 需給 Ruby netRuby；
+        // 若 netRuby < 0，代表 Terence 多墊了錢，Ruby 需給 Terence (-netRuby)。
+        const netRuby = (rubyPaidSharedUsd - terencePaidSharedUsd) / 2;
+        const grandTotalUsd = sharedTotalUsd + rubyPersonalUsd + terencePersonalUsd;
+
+        return {
+          sharedTotalUsd,
+          rubyPaidSharedUsd,
+          terencePaidSharedUsd,
+          netRuby,
+          rubyPersonalUsd,
+          terencePersonalUsd,
+          grandTotalUsd,
+        };
+      }
+
+      function renderDashboard() {
+        const s = computeSummary(state.items);
+        const banner = document.getElementById('settlementBanner');
+        const settlementText = document.getElementById('settlementText');
+        const settlementDetail = document.getElementById('settlementDetail');
+        const sharedTotalLabel = document.getElementById('sharedTotalLabel');
+
+        sharedTotalLabel.textContent = `共同總計 ${formatUsd(s.sharedTotalUsd)}（約 ${formatTwd(s.sharedTotalUsd)}）`;
+
+        const absDiff = Math.abs(s.netRuby);
+        if (absDiff < 0.005) {
+          settlementText.textContent = '目前共同帳目已結清（雙方墊付相等）';
+          settlementDetail.textContent = `共同支出每人各付 ${formatUsd(s.sharedTotalUsd / 2)}；個人不平分項目已分開統計。`;
+          banner.className = 'rounded-2xl border border-forest/30 bg-card p-4 shadow-xs transition-colors';
+        } else if (s.netRuby > 0) {
+          settlementText.textContent = `Terence 需給 Ruby ${formatUsd(absDiff)} USD（約 ${formatTwd(absDiff)}）`;
+          settlementDetail.textContent = `共同總計 ${formatUsd(s.sharedTotalUsd)}（Ruby 先付 ${formatUsd(s.rubyPaidSharedUsd)}、Terence 先付 ${formatUsd(s.terencePaidSharedUsd)}）`;
+          banner.className = 'rounded-2xl border border-forest/40 bg-[#F2F7F4] p-4 shadow-xs transition-colors';
+        } else {
+          settlementText.textContent = `Ruby 需給 Terence ${formatUsd(absDiff)} USD（約 ${formatTwd(absDiff)}）`;
+          settlementDetail.textContent = `共同總計 ${formatUsd(s.sharedTotalUsd)}（Terence 先付 ${formatUsd(s.terencePaidSharedUsd)}、Ruby 先付 ${formatUsd(s.rubyPaidSharedUsd)}）`;
+          banner.className = 'rounded-2xl border border-terracotta/40 bg-[#FDF7F2] p-4 shadow-xs transition-colors';
+        }
+
+        document.getElementById('rubyPersonalUsd').textContent = formatUsd(s.rubyPersonalUsd);
+        document.getElementById('rubyPersonalTwd').textContent = '約 ' + formatTwd(s.rubyPersonalUsd);
+
+        document.getElementById('terencePersonalUsd').textContent = formatUsd(s.terencePersonalUsd);
+        document.getElementById('terencePersonalTwd').textContent = '約 ' + formatTwd(s.terencePersonalUsd);
+
+        document.getElementById('grandTotalUsd').textContent = formatUsd(s.grandTotalUsd);
+        document.getElementById('grandTotalTwd').textContent = '約 ' + formatTwd(s.grandTotalUsd);
+      }
+
+      function renderQuickForm() {
+        document.getElementById('rateInput').value = state.rate;
+        document.getElementById('dateInput').value = state.form.date;
+
+        // 日期快選 pill 樣式
+        document.querySelectorAll('.date-pill').forEach((btn) => {
+          const active = btn.dataset.date === state.form.date;
+          btn.className = active
+            ? 'date-pill rounded-xl border border-forest bg-forest text-white px-3 py-1.5 text-xs font-semibold transition'
+            : 'date-pill rounded-xl border border-linewarm bg-cream text-ink hover:border-walnut px-3 py-1.5 text-xs font-semibold transition';
+        });
+
+        // 歸屬按鈕樣式
+        const scopeSharedBtn = document.getElementById('scopeSharedBtn');
+        const scopePersonalBtn = document.getElementById('scopePersonalBtn');
+        const personalOwnerRow = document.getElementById('personalOwnerRow');
+        const scopeHint = document.getElementById('scopeHint');
+
+        if (state.form.scope === 'shared') {
+          scopeSharedBtn.className = 'rounded-xl border-2 border-forest bg-forest/12 text-forest px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5';
+          scopePersonalBtn.className = 'rounded-xl border-2 border-linewarm bg-cream text-muted hover:text-ink px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5';
+          personalOwnerRow.classList.add('hidden');
+          scopeHint.textContent = '兩人各半，列入分帳結算';
+          scopeHint.className = 'text-[11px] font-medium text-forest';
+        } else {
+          scopePersonalBtn.className = 'rounded-xl border-2 border-terracotta bg-terracotta/12 text-terracotta px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5';
+          scopeSharedBtn.className = 'rounded-xl border-2 border-linewarm bg-cream text-muted hover:text-ink px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5';
+          personalOwnerRow.classList.remove('hidden');
+          scopeHint.textContent = `不平分・算進 ${state.form.personalOwner} 個人花費`;
+          scopeHint.className = 'text-[11px] font-medium text-terracotta';
+        }
+
+        // 個人歸屬人切換按鈕
+        const ownerRubyBtn = document.getElementById('personalOwnerRubyBtn');
+        const ownerTerenceBtn = document.getElementById('personalOwnerTerenceBtn');
+        ownerRubyBtn.className = state.form.personalOwner === 'Ruby'
+          ? 'rounded-lg border border-terracotta bg-terracotta text-white px-3 py-1 text-xs font-bold transition'
+          : 'rounded-lg border border-linewarm bg-card text-ink px-3 py-1 text-xs font-bold transition';
+        ownerTerenceBtn.className = state.form.personalOwner === 'Terence'
+          ? 'rounded-lg border border-terracotta bg-terracotta text-white px-3 py-1 text-xs font-bold transition'
+          : 'rounded-lg border border-linewarm bg-card text-ink px-3 py-1 text-xs font-bold transition';
+
+        // 付款人按鈕樣式
+        const payerRubyBtn = document.getElementById('payerRubyBtn');
+        const payerTerenceBtn = document.getElementById('payerTerenceBtn');
+        payerRubyBtn.className = state.form.payer === 'Ruby'
+          ? 'rounded-xl border-2 border-forest bg-forest text-white px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink hover:border-walnut px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5';
+        payerTerenceBtn.className = state.form.payer === 'Terence'
+          ? 'rounded-xl border-2 border-forest bg-forest text-white px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink hover:border-walnut px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5';
+
+        // 分類 pill 樣式
+        document.querySelectorAll('.cat-pill').forEach((btn) => {
+          const active = btn.dataset.cat === state.form.category;
+          btn.className = active
+            ? 'cat-pill rounded-xl border-2 border-forest bg-forest/12 text-forest px-2.5 py-2 text-xs font-bold transition flex flex-col items-center gap-0.5'
+            : 'cat-pill rounded-xl border border-linewarm bg-cream text-ink hover:border-walnut px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5';
+        });
+
+        // 項目快選標籤樣式
+        document.querySelectorAll('.title-pill').forEach((btn) => {
+          const active = btn.dataset.title === state.form.quickTitle;
+          btn.className = active
+            ? 'title-pill rounded-xl border border-walnut bg-walnut text-white px-3 py-1.5 text-xs font-semibold transition'
+            : 'title-pill rounded-xl border border-linewarm bg-cream text-ink hover:border-walnut px-3 py-1.5 text-xs font-semibold transition';
+        });
+
+        // 金額與即時台幣預覽
+        const amtNum = parseFloat(state.form.amount);
+        document.getElementById('liveTwdPreview').textContent = '≈ ' + formatTwd(Number.isFinite(amtNum) ? amtNum : 0);
+      }
+
+      function getFilteredItems() {
+        const kw = state.search.trim().toLowerCase();
+        return state.items.filter((item) => {
+          if (state.filter === 'shared' && item.scope !== 'shared') return false;
+          if (state.filter === 'ruby_personal' && !(item.scope === 'personal' && item.personalOwner === 'Ruby')) return false;
+          if (state.filter === 'terence_personal' && !(item.scope === 'personal' && item.personalOwner === 'Terence')) return false;
+
+          if (state.categoryFilter !== 'all' && item.category !== state.categoryFilter) return false;
+
+          if (kw) {
+            const hay = `${item.title || ''} ${item.note || ''} ${item.category || ''} ${item.date || ''}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderLedger() {
+        document.querySelectorAll('.filter-tab').forEach((btn) => {
+          const active = btn.dataset.filter === state.filter;
+          btn.className = active
+            ? 'filter-tab rounded-lg bg-card text-ink shadow-2xs py-1.5 text-xs font-bold transition'
+            : 'filter-tab rounded-lg text-muted hover:text-ink py-1.5 text-xs font-semibold transition';
+        });
+
+        const filtered = getFilteredItems();
+        const listEl = document.getElementById('expenseList');
+        const summaryEl = document.getElementById('filteredSummaryText');
+
+        const sumFiltered = filtered.reduce((acc, cur) => acc + (Number(cur.amountUsd) || 0), 0);
+        summaryEl.textContent = `顯示 ${filtered.length} / ${state.items.length} 筆・合計 ${formatUsd(sumFiltered)}（約 ${formatTwd(sumFiltered)}）`;
+
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-linewarm bg-cream/70 p-6 text-center">
+              <p class="text-sm font-medium text-muted">目前沒有符合條件的記帳紀錄</p>
+              <p class="text-xs text-muted/80 mt-1">試試上方「點點點」新增一筆，或切換篩選條件。</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map((item) => {
+            const icon = CATEGORY_ICONS[item.category] || '🧾';
+            const isPersonal = item.scope === 'personal';
+            const owner = isPersonal ? (item.personalOwner || item.payer || 'Ruby') : null;
+            const badgeText = isPersonal ? `${owner}個人` : `共同・${item.payer}付`;
+            const badgeClass = isPersonal
+              ? 'bg-terracotta/12 text-terracotta border-terracotta/25'
+              : 'bg-forest/12 text-forest border-forest/25';
+            const cardTint = isPersonal ? 'bg-[#FFFBF7] border-terracotta/20' : 'bg-cream/65 border-linewarm';
+            const noteDisplay = item.note
+              ? `<span class="text-muted">${escapeHtml(item.note)}</span>`
+              : `<span class="text-muted/65 italic">點此加註備註...</span>`;
+
+            return `
+              <div class="rounded-2xl border ${cardTint} p-3.5 flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-semibold text-muted">${escapeHtml(item.date || '')}</span>
+                    <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${badgeClass}">
+                      ${escapeHtml(badgeText)}
+                    </span>
+                    <span class="rounded-full bg-sand px-2 py-0.5 text-[11px] font-medium text-walnut">
+                      ${icon} ${escapeHtml(item.category || '')}
+                    </span>
+                  </div>
+                  <div class="mt-1.5 text-sm font-bold text-ink truncate">
+                    ${escapeHtml(item.title || item.category || '未命名支出')}
+                  </div>
+                  <!-- 事後直接點選加註或修改備註 -->
+                  <button
+                    type="button"
+                    data-note-id="${escapeHtml(item.id)}"
+                    class="inline-note-trigger mt-1 text-left text-xs hover:underline focus:outline-none block max-w-full break-words"
+                    title="點一下事後加註或修改備註"
+                  >
+                    📝 ${noteDisplay}
+                  </button>
+                  <div data-note-editor-for="${escapeHtml(item.id)}" class="hidden mt-1.5 flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value="${escapeHtml(item.note || '')}"
+                      placeholder="輸入或修改備註..."
+                      class="inline-note-input flex-1 min-w-0 rounded-xl border border-walnut bg-card px-2.5 py-1 text-xs text-ink focus:border-forest focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      class="inline-note-save rounded-xl bg-forest px-2.5 py-1 text-xs font-bold text-white hover:bg-[#315c44] transition shrink-0"
+                    >
+                      存備註
+                    </button>
+                  </div>
+                </div>
+
+                <div class="text-right shrink-0 flex flex-col items-end gap-1.5">
+                  <div>
+                    <div class="text-sm font-bold text-ink">${formatUsd(Number(item.amountUsd) || 0)}</div>
+                    <div class="text-[11px] text-muted">≈ ${formatTwd(Number(item.amountUsd) || 0)}</div>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-edit-id="${escapeHtml(item.id)}"
+                      class="edit-item-btn inline-flex items-center justify-center rounded-lg border border-linewarm bg-card p-1.5 text-walnut hover:border-walnut hover:bg-sand transition"
+                      aria-label="編輯這筆紀錄"
+                      title="編輯紀錄"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                        <path d="m15 5 4 4"></path>
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      data-del-id="${escapeHtml(item.id)}"
+                      class="del-item-btn rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:bg-terracotta/10 hover:text-terracotta transition"
+                      aria-label="刪除這筆紀錄"
+                    >
+                      刪除
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // 綁定鉛筆編輯按鈕
+        listEl.querySelectorAll('.edit-item-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            openEditModal(btn.dataset.editId);
+          });
+        });
+
+        // 綁定事後行內加註／修改備註
+        listEl.querySelectorAll('.inline-note-trigger').forEach((triggerBtn) => {
+          triggerBtn.addEventListener('click', () => {
+            const targetId = triggerBtn.dataset.noteId;
+            const editorBox = listEl.querySelector(`[data-note-editor-for="${targetId}"]`);
+            if (!editorBox) return;
+            const isHidden = editorBox.classList.contains('hidden');
+            listEl.querySelectorAll('[data-note-editor-for]').forEach((el) => el.classList.add('hidden'));
+            if (isHidden) {
+              editorBox.classList.remove('hidden');
+              const inputEl = editorBox.querySelector('.inline-note-input');
+              if (inputEl) {
+                inputEl.focus();
+                inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+              }
+            }
+          });
+        });
+
+        listEl.querySelectorAll('[data-note-editor-for]').forEach((editorBox) => {
+          const itemId = editorBox.getAttribute('data-note-editor-for');
+          const inputEl = editorBox.querySelector('.inline-note-input');
+          const saveBtn = editorBox.querySelector('.inline-note-save');
+
+          const commitInlineNote = () => {
+            const idx = state.items.findIndex((it) => it.id === itemId);
+            if (idx === -1) return;
+            const nextNote = inputEl ? inputEl.value.trim() : '';
+            state.items[idx] = { ...state.items[idx], note: nextNote };
+            saveItems();
+            renderLedger();
+            showToast(nextNote ? '已更新備註' : '已清除備註');
+          };
+
+          if (saveBtn) {
+            saveBtn.addEventListener('click', commitInlineNote);
+          }
+          if (inputEl) {
+            inputEl.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitInlineNote();
+              } else if (e.key === 'Escape') {
+                editorBox.classList.add('hidden');
+              }
+            });
+          }
+        });
+
+        // 綁定刪除按鈕
+        listEl.querySelectorAll('.del-item-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.dataset.delId;
+            if (state.editingId === targetId) {
+              closeEditModal();
+            }
+            state.items = state.items.filter((it) => it.id !== targetId);
+            saveItems();
+            renderAll();
+            showToast('已刪除該筆記帳');
+          });
+        });
+      }
+
+      function renderEditModal() {
+        const d = state.editDraft;
+        const sharedBtn = document.getElementById('editScopeSharedBtn');
+        const personalBtn = document.getElementById('editScopePersonalBtn');
+        const ownerRow = document.getElementById('editPersonalOwnerRow');
+
+        if (d.scope === 'shared') {
+          sharedBtn.className = 'rounded-xl border-2 border-forest bg-forest/12 text-forest px-3 py-2 text-xs font-bold transition';
+          personalBtn.className = 'rounded-xl border-2 border-linewarm bg-cream text-muted hover:text-ink px-3 py-2 text-xs font-bold transition';
+          ownerRow.classList.add('hidden');
+        } else {
+          personalBtn.className = 'rounded-xl border-2 border-terracotta bg-terracotta/12 text-terracotta px-3 py-2 text-xs font-bold transition';
+          sharedBtn.className = 'rounded-xl border-2 border-linewarm bg-cream text-muted hover:text-ink px-3 py-2 text-xs font-bold transition';
+          ownerRow.classList.remove('hidden');
+        }
+
+        const ownerRuby = document.getElementById('editOwnerRubyBtn');
+        const ownerTerence = document.getElementById('editOwnerTerenceBtn');
+        ownerRuby.className = d.personalOwner === 'Ruby'
+          ? 'rounded-lg border border-terracotta bg-terracotta text-white px-2.5 py-1 text-xs font-bold transition'
+          : 'rounded-lg border border-linewarm bg-card text-ink px-2.5 py-1 text-xs font-bold transition';
+        ownerTerence.className = d.personalOwner === 'Terence'
+          ? 'rounded-lg border border-terracotta bg-terracotta text-white px-2.5 py-1 text-xs font-bold transition'
+          : 'rounded-lg border border-linewarm bg-card text-ink px-2.5 py-1 text-xs font-bold transition';
+
+        const payerRuby = document.getElementById('editPayerRubyBtn');
+        const payerTerence = document.getElementById('editPayerTerenceBtn');
+        payerRuby.className = d.payer === 'Ruby'
+          ? 'rounded-xl border-2 border-forest bg-forest text-white px-3 py-2 text-xs font-bold transition'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink px-3 py-2 text-xs font-bold transition';
+        payerTerence.className = d.payer === 'Terence'
+          ? 'rounded-xl border-2 border-forest bg-forest text-white px-3 py-2 text-xs font-bold transition'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink px-3 py-2 text-xs font-bold transition';
+      }
+
+      function openEditModal(itemId) {
+        const target = state.items.find((it) => it.id === itemId);
+        if (!target) return;
+
+        state.editingId = itemId;
+        const isPersonal = target.scope === 'personal';
+        state.editDraft = {
+          date: target.date || '2026-12-30',
+          scope: isPersonal ? 'personal' : 'shared',
+          personalOwner: isPersonal ? (target.personalOwner || target.payer || 'Ruby') : 'Ruby',
+          payer: target.payer || 'Ruby',
+          category: target.category || '餐飲',
+          title: target.title || '',
+          note: target.note || '',
+          amount: String(Number(target.amountUsd) || ''),
+        };
+
+        document.getElementById('editDateInput').value = state.editDraft.date;
+        document.getElementById('editAmountInput').value = state.editDraft.amount;
+        document.getElementById('editCategorySelect').value = state.editDraft.category;
+        document.getElementById('editTitleInput').value = state.editDraft.title;
+        document.getElementById('editNoteInput').value = state.editDraft.note;
+        const errEl = document.getElementById('editModalError');
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+
+        renderEditModal();
+        document.getElementById('editModal').classList.remove('hidden');
+      }
+
+      function closeEditModal() {
+        state.editingId = null;
+        document.getElementById('editModal').classList.add('hidden');
+      }
+
+      function handleSaveEditedItem() {
+        if (!state.editingId) return;
+        const idx = state.items.findIndex((it) => it.id === state.editingId);
+        if (idx === -1) {
+          closeEditModal();
+          return;
+        }
+
+        const amt = parseFloat(document.getElementById('editAmountInput').value);
+        const errEl = document.getElementById('editModalError');
+        if (!Number.isFinite(amt) || amt <= 0) {
+          errEl.textContent = '請輸入大於 0 的美金金額';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const chosenCategory = document.getElementById('editCategorySelect').value || '餐飲';
+        const chosenTitle = document.getElementById('editTitleInput').value.trim() || chosenCategory;
+        const chosenNote = document.getElementById('editNoteInput').value.trim();
+        const chosenDate = document.getElementById('editDateInput').value || '2026-12-30';
+        const isPersonal = state.editDraft.scope === 'personal';
+
+        state.items[idx] = {
+          ...state.items[idx],
+          date: chosenDate,
+          scope: isPersonal ? 'personal' : 'shared',
+          personalOwner: isPersonal ? (state.editDraft.personalOwner || 'Ruby') : null,
+          payer: state.editDraft.payer || 'Ruby',
+          category: chosenCategory,
+          title: chosenTitle,
+          note: chosenNote,
+          amountUsd: Math.round(amt * 100) / 100,
+        };
+
+        saveItems();
+        closeEditModal();
+        renderAll();
+        showToast(`已更新「${chosenTitle}」`);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function renderAll() {
+        renderDashboard();
+        renderQuickForm();
+        renderLedger();
+      }
+
+      // 儲存新的一筆花費
+      function handleSaveExpense() {
+        const amountInput = document.getElementById('amountInput');
+        const titleInput = document.getElementById('titleInput');
+        const noteInput = document.getElementById('noteInput');
+        const dateInput = document.getElementById('dateInput');
+
+        const amt = parseFloat(amountInput.value);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          showToast('請先點選或輸入大於 0 的美金金額', 'error');
+          amountInput.focus();
+          return;
+        }
+
+        const chosenTitle =
+          titleInput.value.trim() ||
+          state.form.quickTitle.trim() ||
+          state.form.category;
+
+        const isPersonal = state.form.scope === 'personal';
+        const personalOwner = isPersonal ? state.form.personalOwner : null;
+
+        const newItem = {
+          id: 'exp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          date: dateInput.value || state.form.date || '2026-12-30',
+          scope: isPersonal ? 'personal' : 'shared',
+          personalOwner,
+          payer: state.form.payer,
+          category: state.form.category,
+          title: chosenTitle,
+          note: noteInput.value.trim(),
+          amountUsd: Math.round(amt * 100) / 100,
+        };
+
+        state.items.unshift(newItem);
+        saveItems();
+
+        // 重置金額與暫存文字，保留日期、歸屬與分類以利連續快記
+        state.form.amount = '';
+        state.form.quickTitle = '';
+        amountInput.value = '';
+        titleInput.value = '';
+        noteInput.value = '';
+
+        renderAll();
+
+        const card = document.getElementById('quickLogCard');
+        card.classList.remove('animate-pop');
+        void card.offsetWidth;
+        card.classList.add('animate-pop');
+
+        const tagDesc = isPersonal ? `${personalOwner}個人（不平分）` : `共同平分・${newItem.payer}付`;
+        showToast(`已記下 ${chosenTitle} ${formatUsd(newItem.amountUsd)}（${tagDesc}）`);
+      }
+
+      // 產生 Google Sheet 可直接貼上的 Tab 分隔文字
+      function buildTsvRows(items) {
+        const rate = getActiveRate();
+        const header = ['日期', '分帳歸屬', '付款人', '類別', '項目', '金額(USD)', '約合台幣(TWD)', '備註'].join('\t');
+        const rows = items.map((it) => {
+          const amt = Number(it.amountUsd) || 0;
+          const twd = Math.round(amt * rate);
+          const scopeLabel = it.scope === 'personal' ? `${it.personalOwner || '個人'}個人（不平分）` : '共同平分';
+          return [
+            it.date || '',
+            scopeLabel,
+            it.payer || '',
+            it.category || '',
+            it.title || '',
+            amt.toFixed(2),
+            twd,
+            (it.note || '').replace(/\t|\r?\n/g, ' '),
+          ].join('\t');
+        });
+        return [header, ...rows].join('\n');
+      }
+
+      function copyTextFallback(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function handleCopyForSheet() {
+        const targetItems = getFilteredItems();
+        if (!targetItems.length) {
+          showToast('目前沒有可複製的明細', 'warn');
+          return;
+        }
+        const tsv = buildTsvRows(targetItems);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(tsv).then(
+            () => showToast(`已複製 ${targetItems.length} 筆明細，可直接貼進 Google Sheet`),
+            () => {
+              const ok = copyTextFallback(tsv);
+              showToast(ok ? `已複製 ${targetItems.length} 筆明細，可貼進 Google Sheet` : '複製失敗，請改用匯出 CSV', ok ? 'success' : 'error');
+            }
+          );
+        } else {
+          const ok = copyTextFallback(tsv);
+          showToast(ok ? `已複製 ${targetItems.length} 筆明細，可貼進 Google Sheet` : '複製失敗，請改用匯出 CSV', ok ? 'success' : 'error');
+        }
+      }
+
+      function handleExportCsv() {
+        const targetItems = getFilteredItems();
+        if (!targetItems.length) {
+          showToast('目前沒有可匯出的明細', 'warn');
+          return;
+        }
+        const rate = getActiveRate();
+        const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const header = ['日期', '分帳歸屬', '付款人', '類別', '項目', '金額(USD)', '約合台幣(TWD)', '備註'].map(escapeCsv).join(',');
+        const lines = targetItems.map((it) => {
+          const amt = Number(it.amountUsd) || 0;
+          const twd = Math.round(amt * rate);
+          const scopeLabel = it.scope === 'personal' ? `${it.personalOwner || '個人'}個人（不平分）` : '共同平分';
+          return [
+            it.date || '',
+            scopeLabel,
+            it.payer || '',
+            it.category || '',
+            it.title || '',
+            amt.toFixed(2),
+            twd,
+            it.note || '',
+          ].map(escapeCsv).join(',');
+        });
+
+        const bom = '\uFEFF';
+        const blob = new Blob([bom + [header, ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `美東之旅當地記帳_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`已下載 ${targetItems.length} 筆 CSV 檔`);
+      }
+
+      function bindEvents() {
+        // 匯率輸入
+        document.getElementById('rateInput').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (Number.isFinite(val) && val > 0) {
+            state.rate = val;
+            saveRate(val);
+            renderDashboard();
+            renderQuickForm();
+            renderLedger();
+          }
+        });
+
+        // 日期輸入與快選
+        document.getElementById('dateInput').addEventListener('change', (e) => {
+          state.form.date = e.target.value;
+          renderQuickForm();
+        });
+
+        document.querySelectorAll('.date-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.form.date = btn.dataset.date;
+            renderQuickForm();
+          });
+        });
+
+        // 歸屬切換：共同平分 vs 個人（不平分）
+        document.getElementById('scopeSharedBtn').addEventListener('click', () => {
+          state.form.scope = 'shared';
+          renderQuickForm();
+        });
+
+        document.getElementById('scopePersonalBtn').addEventListener('click', () => {
+          state.form.scope = 'personal';
+          // 智慧預設付款人為目前選定的個人歸屬人，省去多點一次
+          state.form.payer = state.form.personalOwner;
+          renderQuickForm();
+        });
+
+        // 個人歸屬人切換
+        document.getElementById('personalOwnerRubyBtn').addEventListener('click', () => {
+          state.form.personalOwner = 'Ruby';
+          state.form.payer = 'Ruby';
+          renderQuickForm();
+        });
+
+        document.getElementById('personalOwnerTerenceBtn').addEventListener('click', () => {
+          state.form.personalOwner = 'Terence';
+          state.form.payer = 'Terence';
+          renderQuickForm();
+        });
+
+        // 付款人切換
+        document.getElementById('payerRubyBtn').addEventListener('click', () => {
+          state.form.payer = 'Ruby';
+          renderQuickForm();
+        });
+
+        document.getElementById('payerTerenceBtn').addEventListener('click', () => {
+          state.form.payer = 'Terence';
+          renderQuickForm();
+        });
+
+        // 分類切換
+        document.querySelectorAll('.cat-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.form.category = btn.dataset.cat;
+            renderQuickForm();
+          });
+        });
+
+        // 金額輸入與快捷累加
+        const amountInput = document.getElementById('amountInput');
+        amountInput.addEventListener('input', (e) => {
+          state.form.amount = e.target.value;
+          renderQuickForm();
+        });
+
+        document.querySelectorAll('.add-amt-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const addVal = parseFloat(btn.dataset.add) || 0;
+            const current = parseFloat(amountInput.value) || 0;
+            const next = Math.round((current + addVal) * 100) / 100;
+            amountInput.value = String(next);
+            state.form.amount = String(next);
+            renderQuickForm();
+          });
+        });
+
+        const clearAmt = () => {
+          amountInput.value = '';
+          state.form.amount = '';
+          renderQuickForm();
+        };
+        document.getElementById('clearAmountBtn').addEventListener('click', clearAmt);
+        document.getElementById('resetZeroBtn').addEventListener('click', clearAmt);
+
+        // 項目快選標籤
+        const titleInput = document.getElementById('titleInput');
+        document.querySelectorAll('.title-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const t = btn.dataset.title;
+            if (state.form.quickTitle === t) {
+              state.form.quickTitle = '';
+              if (titleInput.value === t) titleInput.value = '';
+            } else {
+              state.form.quickTitle = t;
+              titleInput.value = t;
+            }
+            renderQuickForm();
+          });
+        });
+
+        titleInput.addEventListener('input', (e) => {
+          state.form.title = e.target.value;
+          if (state.form.quickTitle && e.target.value !== state.form.quickTitle) {
+            state.form.quickTitle = '';
+            renderQuickForm();
+          }
+        });
+
+        document.getElementById('noteInput').addEventListener('input', (e) => {
+          state.form.note = e.target.value;
+        });
+
+        // 儲存按鈕
+        document.getElementById('saveExpenseBtn').addEventListener('click', handleSaveExpense);
+
+        // 篩選分頁
+        document.querySelectorAll('.filter-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.filter = btn.dataset.filter;
+            renderLedger();
+          });
+        });
+
+        document.getElementById('categoryFilterSelect').addEventListener('change', (e) => {
+          state.categoryFilter = e.target.value;
+          renderLedger();
+        });
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+          state.search = e.target.value;
+          renderLedger();
+        });
+
+        // 複製至 Google Sheet 與匯出 CSV
+        document.getElementById('copySheetBtn').addEventListener('click', handleCopyForSheet);
+        document.getElementById('exportCsvBtn').addEventListener('click', handleExportCsv);
+
+        // 示範資料 / 清空切換
+        document.getElementById('toggleSampleBtn').addEventListener('click', () => {
+          if (state.items.length > 0) {
+            state.items = [];
+            saveItems();
+            renderAll();
+            showToast('已清空所有紀錄（再按一次「示範/清空」可載入範例）', 'warn');
+          } else {
+            state.items = SAMPLE_ITEMS.slice();
+            saveItems();
+            renderAll();
+            showToast('已載入示範記帳資料');
+          }
+        });
+
+        // 編輯彈窗互動事件
+        document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+        document.getElementById('cancelEditModalBtn').addEventListener('click', closeEditModal);
+        document.getElementById('saveEditModalBtn').addEventListener('click', handleSaveEditedItem);
+
+        document.getElementById('editModal').addEventListener('click', (e) => {
+          if (e.target.id === 'editModal') {
+            closeEditModal();
+          }
+        });
+
+        document.getElementById('editScopeSharedBtn').addEventListener('click', () => {
+          state.editDraft.scope = 'shared';
+          renderEditModal();
+        });
+
+        document.getElementById('editScopePersonalBtn').addEventListener('click', () => {
+          state.editDraft.scope = 'personal';
+          state.editDraft.payer = state.editDraft.personalOwner;
+          renderEditModal();
+        });
+
+        document.getElementById('editOwnerRubyBtn').addEventListener('click', () => {
+          state.editDraft.personalOwner = 'Ruby';
+          state.editDraft.payer = 'Ruby';
+          renderEditModal();
+        });
+
+        document.getElementById('editOwnerTerenceBtn').addEventListener('click', () => {
+          state.editDraft.personalOwner = 'Terence';
+          state.editDraft.payer = 'Terence';
+          renderEditModal();
+        });
+
+        document.getElementById('editPayerRubyBtn').addEventListener('click', () => {
+          state.editDraft.payer = 'Ruby';
+          renderEditModal();
+        });
+
+        document.getElementById('editPayerTerenceBtn').addEventListener('click', () => {
+          state.editDraft.payer = 'Terence';
+          renderEditModal();
+        });
+      }
+
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

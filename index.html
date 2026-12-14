@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>美東冬日之旅・當地快記與分帳模組</title>
+  <title>美東冬日之旅・當地快記與分帳模組（雲端同步版）</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,7 +39,6 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* 隱藏數字輸入框上下箭頭以利行動裝置順暢輸入 */
     input[type="number"]::-webkit-inner-spin-button,
     input[type="number"]::-webkit-outer-spin-button {
       -webkit-appearance: none;
@@ -49,7 +48,6 @@
       -moz-appearance: textfield;
     }
 
-    /* 儲存成功脈衝回饋 */
     @keyframes popFeedback {
       0% { transform: scale(0.985); }
       50% { transform: scale(1.015); }
@@ -67,14 +65,14 @@
       <div class="flex items-start justify-between gap-3">
         <div>
           <div class="flex items-center gap-2">
-            <span class="inline-block h-2.5 w-2.5 rounded-full bg-forest"></span>
-            <span class="text-xs font-semibold tracking-wider text-walnut uppercase">US Winter Trip · Quick Ledger</span>
+            <span id="syncStatusDot" class="inline-block h-2.5 w-2.5 rounded-full bg-forest"></span>
+            <span class="text-xs font-semibold tracking-wider text-walnut uppercase">US Winter Trip · Cloud Ledger</span>
           </div>
           <h1 class="mt-1 font-serif text-xl sm:text-2xl font-bold tracking-tight text-ink">
             記帳小本本
           </h1>
           <p class="mt-0.5 text-xs sm:text-sm text-muted">
-            買完馬上記，事後不忘記
+            買完馬上記，兩人同步不漏記
           </p>
         </div>
         <div class="text-right shrink-0">
@@ -103,11 +101,75 @@
           <span class="text-xs font-medium text-muted">TWD</span>
         </div>
       </div>
+
+      <!-- 雲端共用狀態與設定列 -->
+      <div class="mt-3 pt-3 border-t border-linewarm/80 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-xs">
+            <span id="syncStatusText" class="font-semibold text-forest">☁️ 已連線雲端共用</span>
+            <span id="syncCodeBadge" class="rounded-md bg-card border border-linewarm px-1.5 py-0.5 text-[11px] text-muted">us-winter-2026</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              id="manualSyncBtn"
+              class="rounded-xl border border-forest/35 bg-card px-2.5 py-1 text-xs font-bold text-forest hover:bg-forest/10 transition"
+            >
+              🔄 立即同步
+            </button>
+            <button
+              type="button"
+              id="toggleCloudSettingsBtn"
+              class="rounded-xl border border-linewarm bg-card px-2.5 py-1 text-xs font-semibold text-walnut hover:border-walnut transition"
+            >
+              ⚙️ 連線設定
+            </button>
+          </div>
+        </div>
+
+        <div id="cloudSettingsPanel" class="hidden rounded-xl border border-linewarm bg-card p-3 space-y-2.5">
+          <div>
+            <label for="sbUrlInput" class="block text-[11px] font-semibold text-muted mb-1">Supabase 網址或 REST 端點</label>
+            <input
+              id="sbUrlInput"
+              type="text"
+              placeholder="https://xxxx.supabase.co"
+              class="w-full rounded-lg border border-linewarm bg-cream px-2.5 py-1.5 text-xs text-ink focus:border-forest focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="sbKeyInput" class="block text-[11px] font-semibold text-muted mb-1">公開金鑰（Publishable / anon key）</label>
+            <input
+              id="sbKeyInput"
+              type="text"
+              placeholder="sb_publishable_... 或 eyJ..."
+              class="w-full rounded-lg border border-linewarm bg-cream px-2.5 py-1.5 text-xs text-ink focus:border-forest focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="tripCodeInput" class="block text-[11px] font-semibold text-muted mb-1">共用旅程代碼（兩人填一樣的就會同步）</label>
+            <input
+              id="tripCodeInput"
+              type="text"
+              placeholder="us-winter-2026"
+              class="w-full rounded-lg border border-linewarm bg-cream px-2.5 py-1.5 text-xs text-ink focus:border-forest focus:outline-none"
+            />
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              id="saveCloudConfigBtn"
+              class="rounded-xl bg-forest px-3 py-1.5 text-xs font-bold text-white hover:bg-[#315c44] transition"
+            >
+              儲存並同步
+            </button>
+          </div>
+        </div>
+      </div>
     </header>
 
     <!-- 1. 總覽與分帳結算儀表板 -->
     <section aria-label="分帳結算與花費總覽" class="space-y-3">
-      <!-- 共同平分結算橫幅 -->
       <div id="settlementBanner" class="rounded-2xl border border-forest/30 bg-card p-4 shadow-xs transition-colors">
         <div class="flex items-center justify-between gap-2">
           <span class="inline-flex items-center gap-1.5 rounded-full bg-forest/12 px-2.5 py-1 text-xs font-semibold text-forest">
@@ -124,7 +186,6 @@
         </p>
       </div>
 
-      <!-- 個人花費（不平分）＋ 整趟總花費 -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <div class="rounded-2xl bg-card border border-linewarm p-3.5">
           <div class="flex items-center justify-between">
@@ -167,7 +228,6 @@
         </span>
       </div>
 
-      <!-- 日期快選 + 日期輸入 -->
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold text-muted">1. 哪一天</span>
@@ -179,98 +239,70 @@
           />
         </div>
         <div id="quickDatePills" class="flex flex-wrap gap-1.5">
-          <button type="button" data-date="2026-12-30" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
-            今天 12/30
-          </button>
-          <button type="button" data-date="2026-12-31" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
-            12/31 跨年
-          </button>
-          <button type="button" data-date="2026-12-25" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
-            12/25 聖誕
-          </button>
-          <button type="button" data-date="2026-12-18" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
-            12/18 出發
-          </button>
-          <button type="button" data-date="2027-01-03" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">
-            01/03 返程
-          </button>
+          <button type="button" data-date="2026-12-30" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">今天 12/30</button>
+          <button type="button" data-date="2026-12-31" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">12/31 跨年</button>
+          <button type="button" data-date="2026-12-25" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">12/25 聖誕</button>
+          <button type="button" data-date="2026-12-18" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">12/18 出發</button>
+          <button type="button" data-date="2027-01-03" class="date-pill rounded-xl border px-3 py-1.5 text-xs font-semibold transition">01/03 返程</button>
         </div>
       </div>
 
-      <!-- 歸屬規則（共同平分 vs 個人不平分） -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold text-muted">2. 怎麼分帳</span>
           <span id="scopeHint" class="text-[11px] font-medium text-forest">兩人各半，列入分帳結算</span>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            id="scopeSharedBtn"
-            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
-          >
+          <button type="button" id="scopeSharedBtn" class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5">
             <span>🤝</span>
             <span>共同平分</span>
           </button>
-          <button
-            type="button"
-            id="scopePersonalBtn"
-            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
-          >
+          <button type="button" id="scopePersonalBtn" class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5">
             <span>🛍️</span>
             <span>個人（不平分）</span>
           </button>
         </div>
 
-        <!-- 當選擇「個人（不平分）」時，可快速切換是誰自己亂買 -->
         <div id="personalOwnerRow" class="hidden rounded-xl bg-sand/80 border border-linewarm px-3 py-2 flex items-center justify-between gap-2">
           <span class="text-xs font-semibold text-terracotta">這是誰的個人花費？</span>
           <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              id="personalOwnerRubyBtn"
-              class="rounded-lg border px-3 py-1 text-xs font-bold transition"
-            >
-              Ruby 個人
-            </button>
-            <button
-              type="button"
-              id="personalOwnerTerenceBtn"
-              class="rounded-lg border px-3 py-1 text-xs font-bold transition"
-            >
-              Terence 個人
-            </button>
+            <button type="button" id="personalOwnerRubyBtn" class="rounded-lg border px-3 py-1 text-xs font-bold transition">Ruby 個人</button>
+            <button type="button" id="personalOwnerTerenceBtn" class="rounded-lg border px-3 py-1 text-xs font-bold transition">Terence 個人</button>
           </div>
         </div>
       </div>
 
-      <!-- 誰先付錢 -->
+      <div class="space-y-2">
+        <span class="text-xs font-semibold text-muted block">支付方式</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="payCardBtn" class="rounded-xl border-2 px-3 py-2 text-sm font-bold transition flex items-center justify-center gap-1.5">
+            <span>💳</span>
+            <span>刷卡</span>
+          </button>
+          <button type="button" id="payCashBtn" class="rounded-xl border-2 px-3 py-2 text-sm font-bold transition flex items-center justify-center gap-1.5">
+            <span>💵</span>
+            <span>現金</span>
+          </button>
+        </div>
+      </div>
+
       <div class="space-y-2">
         <span class="text-xs font-semibold text-muted block">3. 誰先付錢</span>
         <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            id="payerRubyBtn"
-            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
-          >
-            <span>💳</span>
+          <button type="button" id="payerRubyBtn" class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5">
+            <span>👤</span>
             <span>Ruby 付</span>
           </button>
-          <button
-            type="button"
-            id="payerTerenceBtn"
-            class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5"
-          >
-            <span>💳</span>
+          <button type="button" id="payerTerenceBtn" class="rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5">
+            <span>👤</span>
             <span>Terence 付</span>
           </button>
         </div>
       </div>
 
-      <!-- 分類快選 -->
       <div class="space-y-2">
         <span class="text-xs font-semibold text-muted block">4. 什麼類別</span>
-        <div id="categoryPills" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+        <div id="categoryPills" class="grid grid-cols-3 gap-1.5">
           <button type="button" data-cat="餐飲" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5">
             <span>🍽️</span>
             <span>餐飲</span>
@@ -287,24 +319,21 @@
             <span>🎁</span>
             <span>購物/紀念品</span>
           </button>
-          <button type="button" data-cat="點心/咖啡" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5 col-span-2 sm:col-span-1">
+          <button type="button" data-cat="點心/咖啡" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5">
             <span>☕</span>
             <span>點心/咖啡</span>
+          </button>
+          <button type="button" data-cat="代購" class="cat-pill rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5">
+            <span>🛍️</span>
+            <span>代購</span>
           </button>
         </div>
       </div>
 
-      <!-- 金額輸入 + 累加快捷鍵 -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <label for="amountInput" class="text-xs font-semibold text-muted">5. 金額（USD 美金）</label>
-          <button
-            type="button"
-            id="clearAmountBtn"
-            class="text-xs font-semibold text-terracotta hover:underline px-1.5 py-0.5"
-          >
-            清除金額
-          </button>
+          <button type="button" id="clearAmountBtn" class="text-xs font-semibold text-terracotta hover:underline px-1.5 py-0.5">清除金額</button>
         </div>
         <div class="relative flex items-center">
           <span class="pointer-events-none absolute left-3.5 text-lg font-bold text-walnut">$</span>
@@ -328,7 +357,6 @@
         </div>
       </div>
 
-      <!-- 項目快選標籤 + 選填名稱/備註 -->
       <div class="space-y-2">
         <span class="text-xs font-semibold text-muted block">6. 項目快選（可不打字，直接點標籤）</span>
         <div id="quickTitlePills" class="flex flex-wrap gap-1.5">
@@ -355,7 +383,6 @@
         </div>
       </div>
 
-      <!-- 儲存主按鈕 -->
       <button
         type="button"
         id="saveExpenseBtn"
@@ -365,7 +392,6 @@
         <span>立即記一筆</span>
       </button>
 
-      <!-- 行內訊息提示列（不使用 alert） -->
       <div id="toastBanner" class="hidden rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-medium"></div>
     </section>
 
@@ -377,7 +403,6 @@
           <p id="filteredSummaryText" class="text-xs text-muted mt-0.5">共 0 筆紀錄</p>
         </div>
 
-        <!-- 匯出與資料操作 -->
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -396,7 +421,6 @@
         </div>
       </div>
 
-      <!-- 篩選分頁與類別搜尋 -->
       <div class="space-y-2">
         <div id="filterTabs" class="grid grid-cols-4 gap-1.5 rounded-xl bg-sand p-1 border border-linewarm">
           <button type="button" data-filter="all" class="filter-tab rounded-lg py-1.5 text-xs font-bold transition">全部</button>
@@ -417,6 +441,7 @@
             <option value="門票">🎟️ 門票</option>
             <option value="購物/紀念品">🎁 購物/紀念品</option>
             <option value="點心/咖啡">☕ 點心/咖啡</option>
+            <option value="代購">🛍️ 代購</option>
           </select>
 
           <input
@@ -437,7 +462,6 @@
         </div>
       </div>
 
-      <!-- 明細列表 -->
       <div id="expenseList" class="space-y-2.5"></div>
     </section>
   </div>
@@ -453,12 +477,7 @@
     <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-linewarm bg-card p-4 sm:p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-linewarm pb-3">
         <div class="flex items-center gap-2">
-          <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-walnut/12 text-walnut">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
-              <path d="m15 5 4 4"></path>
-            </svg>
-          </span>
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-walnut/12 text-walnut">✎</span>
           <h3 id="editModalTitle" class="text-base font-bold text-ink">修改記帳紀錄</h3>
         </div>
         <button
@@ -475,34 +494,19 @@
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label for="editDateInput" class="block text-xs font-semibold text-muted mb-1">日期</label>
-            <input
-              id="editDateInput"
-              type="date"
-              class="w-full rounded-xl border border-linewarm bg-cream px-2.5 py-2 text-xs font-medium text-ink focus:border-forest focus:outline-none"
-            />
+            <input id="editDateInput" type="date" class="w-full rounded-xl border border-linewarm bg-cream px-2.5 py-2 text-xs font-medium text-ink focus:border-forest focus:outline-none" />
           </div>
           <div>
             <label for="editAmountInput" class="block text-xs font-semibold text-muted mb-1">金額（USD）</label>
-            <input
-              id="editAmountInput"
-              type="number"
-              inputmode="decimal"
-              step="0.01"
-              min="0"
-              class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-sm font-bold text-ink focus:border-forest focus:outline-none"
-            />
+            <input id="editAmountInput" type="number" inputmode="decimal" step="0.01" min="0" class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-sm font-bold text-ink focus:border-forest focus:outline-none" />
           </div>
         </div>
 
         <div>
           <span class="block text-xs font-semibold text-muted mb-1.5">分帳歸屬</span>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="editScopeSharedBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">
-              🤝 共同平分
-            </button>
-            <button type="button" id="editScopePersonalBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">
-              🛍️ 個人（不平分）
-            </button>
+            <button type="button" id="editScopeSharedBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">🤝 共同平分</button>
+            <button type="button" id="editScopePersonalBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">🛍️ 個人（不平分）</button>
           </div>
           <div id="editPersonalOwnerRow" class="hidden mt-2 rounded-xl bg-sand/80 border border-linewarm px-3 py-2 flex items-center justify-between gap-2">
             <span class="text-xs font-semibold text-terracotta">個人歸屬</span>
@@ -514,65 +518,50 @@
         </div>
 
         <div>
+          <span class="block text-xs font-semibold text-muted mb-1.5">支付方式</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="editPayCardBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">💳 刷卡</button>
+            <button type="button" id="editPayCashBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">💵 現金</button>
+          </div>
+        </div>
+
+        <div>
           <span class="block text-xs font-semibold text-muted mb-1.5">誰先付錢</span>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="editPayerRubyBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">💳 Ruby 付</button>
-            <button type="button" id="editPayerTerenceBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">💳 Terence 付</button>
+            <button type="button" id="editPayerRubyBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">👤 Ruby 付</button>
+            <button type="button" id="editPayerTerenceBtn" class="rounded-xl border-2 px-3 py-2 text-xs font-bold transition">👤 Terence 付</button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label for="editCategorySelect" class="block text-xs font-semibold text-muted mb-1">類別</label>
-            <select
-              id="editCategorySelect"
-              class="w-full rounded-xl border border-linewarm bg-cream px-2.5 py-2 text-xs font-semibold text-ink focus:border-forest focus:outline-none"
-            >
+            <select id="editCategorySelect" class="w-full rounded-xl border border-linewarm bg-cream px-2.5 py-2 text-xs font-semibold text-ink focus:border-forest focus:outline-none">
               <option value="餐飲">🍽️ 餐飲</option>
               <option value="交通">🚇 交通</option>
               <option value="門票">🎟️ 門票</option>
               <option value="購物/紀念品">🎁 購物/紀念品</option>
               <option value="點心/咖啡">☕ 點心/咖啡</option>
+              <option value="代購">🛍️ 代購</option>
             </select>
           </div>
           <div>
             <label for="editTitleInput" class="block text-xs font-semibold text-muted mb-1">項目名稱</label>
-            <input
-              id="editTitleInput"
-              type="text"
-              class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-xs font-medium text-ink focus:border-forest focus:bg-card focus:outline-none"
-            />
+            <input id="editTitleInput" type="text" class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-xs font-medium text-ink focus:border-forest focus:bg-card focus:outline-none" />
           </div>
         </div>
 
         <div>
           <label for="editNoteInput" class="block text-xs font-semibold text-muted mb-1">備註（可事後加註或修改）</label>
-          <input
-            id="editNoteInput"
-            type="text"
-            placeholder="補充店家、地點或紀念品細節..."
-            class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-xs text-ink placeholder:text-muted/60 focus:border-forest focus:bg-card focus:outline-none"
-          />
+          <input id="editNoteInput" type="text" placeholder="補充店家、地點或紀念品細節..." class="w-full rounded-xl border border-linewarm bg-cream px-3 py-2 text-xs text-ink placeholder:text-muted/60 focus:border-forest focus:bg-card focus:outline-none" />
         </div>
       </div>
 
       <div id="editModalError" class="hidden rounded-xl border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-xs font-semibold text-terracotta"></div>
 
       <div class="flex items-center justify-end gap-2 pt-1">
-        <button
-          type="button"
-          id="cancelEditModalBtn"
-          class="rounded-xl border border-linewarm bg-cream px-4 py-2 text-xs font-bold text-muted hover:text-ink transition"
-        >
-          取消
-        </button>
-        <button
-          type="button"
-          id="saveEditModalBtn"
-          class="rounded-xl bg-forest px-4 py-2 text-xs font-bold text-white hover:bg-[#315c44] transition"
-        >
-          儲存修改
-        </button>
+        <button type="button" id="cancelEditModalBtn" class="rounded-xl border border-linewarm bg-cream px-4 py-2 text-xs font-bold text-muted hover:text-ink transition">取消</button>
+        <button type="button" id="saveEditModalBtn" class="rounded-xl bg-forest px-4 py-2 text-xs font-bold text-white hover:bg-[#315c44] transition">儲存修改</button>
       </div>
     </div>
   </div>
@@ -581,8 +570,17 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY = 'us_winter_trip_quick_ledger_v1';
+      const STORAGE_KEY = 'us_winter_trip_quick_ledger_v3';
       const RATE_KEY = 'us_winter_trip_usd_twd_rate_v1';
+      const CLOUD_CFG_KEY = 'us_winter_trip_supabase_cfg_v1';
+      const TABLE_NAME = 'trip_expenses';
+
+      // 已預填你提供的 Supabase 端點與公開金鑰
+      const DEFAULT_CLOUD_CFG = {
+        url: 'https://idpxtoxgfptfdkwfneml.supabase.co/rest/v1/',
+        key: 'sb_publishable_8ZOqjRBkfYmHp0Op8tGZdg_CHqKqROr',
+        tripCode: 'us-winter-2026',
+      };
 
       const CATEGORY_ICONS = {
         '餐飲': '🍽️',
@@ -590,16 +588,17 @@
         '門票': '🎟️',
         '購物/紀念品': '🎁',
         '點心/咖啡': '☕',
+        '代購': '🛍️',
       };
 
-      // 預設示範資料（方便一打開就看到共同分帳與個人紀念品如何區分）
       const SAMPLE_ITEMS = [
         {
           id: 'sample-1',
           date: '2026-12-30',
-          scope: 'shared', // 'shared' | 'personal'
-          personalOwner: null, // 'Ruby' | 'Terence' when scope === 'personal'
-          payer: 'Ruby', // 'Ruby' | 'Terence'
+          scope: 'shared',
+          personalOwner: null,
+          payer: 'Ruby',
+          paymentMethod: '刷卡',
           category: '餐飲',
           title: '午餐',
           note: 'Benjamin Prime 商業午餐',
@@ -611,6 +610,7 @@
           scope: 'personal',
           personalOwner: 'Ruby',
           payer: 'Ruby',
+          paymentMethod: '刷卡',
           category: '購物/紀念品',
           title: '紀念品',
           note: '自己亂買的布魯克林大橋磁鐵與小飾品',
@@ -622,6 +622,7 @@
           scope: 'personal',
           personalOwner: 'Terence',
           payer: 'Terence',
+          paymentMethod: '現金',
           category: '購物/紀念品',
           title: '紀念品',
           note: '爵士俱樂部黑膠/徽章自己收藏',
@@ -633,6 +634,7 @@
           scope: 'shared',
           personalOwner: null,
           payer: 'Terence',
+          paymentMethod: '刷卡',
           category: '交通',
           title: '地鐵/Uber',
           note: 'OMNY 地鐵與晚間接駁',
@@ -644,6 +646,7 @@
           scope: 'shared',
           personalOwner: null,
           payer: 'Ruby',
+          paymentMethod: '現金',
           category: '點心/咖啡',
           title: '咖啡',
           note: '跨年夜暖身熱拿鐵與可頌',
@@ -651,33 +654,33 @@
         },
       ];
 
-      // 應用程式狀態
       const state = {
         rate: loadRate(),
+        cloudCfg: loadCloudCfg(),
         items: loadItems(),
-        // 快記表單目前選擇
+        syncState: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline'
         form: {
           date: '2026-12-30',
-          scope: 'shared', // 'shared' | 'personal'
-          personalOwner: 'Ruby', // 'Ruby' | 'Terence'
-          payer: 'Ruby', // 'Ruby' | 'Terence'
+          scope: 'shared',
+          personalOwner: 'Ruby',
+          payer: 'Ruby',
+          paymentMethod: '刷卡',
           category: '餐飲',
           amount: '',
           quickTitle: '',
           title: '',
           note: '',
         },
-        // 列表篩選狀態
-        filter: 'all', // 'all' | 'shared' | 'ruby_personal' | 'terence_personal'
+        filter: 'all',
         categoryFilter: 'all',
         search: '',
-        // 編輯彈窗草稿狀態
         editingId: null,
         editDraft: {
           date: '2026-12-30',
           scope: 'shared',
           personalOwner: 'Ruby',
           payer: 'Ruby',
+          paymentMethod: '刷卡',
           category: '餐飲',
           title: '',
           note: '',
@@ -698,17 +701,34 @@
       function saveRate(val) {
         try {
           localStorage.setItem(RATE_KEY, String(val));
+        } catch (err) {}
+      }
+
+      function loadCloudCfg() {
+        try {
+          const raw = localStorage.getItem(CLOUD_CFG_KEY);
+          if (!raw) return { ...DEFAULT_CLOUD_CFG };
+          const parsed = JSON.parse(raw);
+          return {
+            url: (parsed.url || DEFAULT_CLOUD_CFG.url).trim(),
+            key: (parsed.key || DEFAULT_CLOUD_CFG.key).trim(),
+            tripCode: (parsed.tripCode || DEFAULT_CLOUD_CFG.tripCode).trim() || DEFAULT_CLOUD_CFG.tripCode,
+          };
         } catch (err) {
-          // 忽略儲存限制錯誤
+          return { ...DEFAULT_CLOUD_CFG };
         }
+      }
+
+      function saveCloudCfg(cfg) {
+        try {
+          localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+        } catch (err) {}
       }
 
       function loadItems() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw === null) {
-            return SAMPLE_ITEMS.slice();
-          }
+          if (raw === null) return SAMPLE_ITEMS.slice();
           const parsed = JSON.parse(raw);
           return Array.isArray(parsed) ? parsed : SAMPLE_ITEMS.slice();
         } catch (err) {
@@ -721,6 +741,194 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
         } catch (err) {
           showToast('儲存空間受限，資料仍可於本頁使用', 'warn');
+        }
+      }
+
+      function getRestBaseUrl() {
+        let raw = (state.cloudCfg.url || '').trim().replace(/\/+$/, '');
+        if (!raw) return '';
+        if (!raw.endsWith('/rest/v1')) {
+          raw = raw + '/rest/v1';
+        }
+        return raw;
+      }
+
+      function hasCloudConfigured() {
+        return Boolean(getRestBaseUrl() && state.cloudCfg.key && state.cloudCfg.tripCode);
+      }
+
+      function getCloudHeaders(preferMode) {
+        const headers = {
+          'apikey': state.cloudCfg.key,
+          'Authorization': 'Bearer ' + state.cloudCfg.key,
+          'Content-Type': 'application/json',
+        };
+        if (preferMode) {
+          headers['Prefer'] = preferMode;
+        }
+        return headers;
+      }
+
+      function mapRowToItem(row) {
+        return {
+          id: String(row.id),
+          date: row.expense_date || '2026-12-30',
+          scope: row.scope === 'personal' ? 'personal' : 'shared',
+          personalOwner: row.scope === 'personal' ? (row.personal_owner || row.payer || 'Ruby') : null,
+          payer: row.payer === 'Terence' ? 'Terence' : 'Ruby',
+          paymentMethod: row.payment_method === '現金' ? '現金' : '刷卡',
+          category: row.category || '餐飲',
+          title: row.title || row.category || '未命名支出',
+          note: row.note || '',
+          amountUsd: Number(row.amount_usd) || 0,
+        };
+      }
+
+      function mapItemToRow(item) {
+        const isPersonal = item.scope === 'personal';
+        return {
+          id: item.id,
+          trip_code: state.cloudCfg.tripCode || DEFAULT_CLOUD_CFG.tripCode,
+          expense_date: item.date || '2026-12-30',
+          scope: isPersonal ? 'personal' : 'shared',
+          personal_owner: isPersonal ? (item.personalOwner || item.payer || 'Ruby') : null,
+          payer: item.payer === 'Terence' ? 'Terence' : 'Ruby',
+          payment_method: item.paymentMethod === '現金' ? '現金' : '刷卡',
+          category: item.category || '餐飲',
+          title: item.title || item.category || '未命名支出',
+          note: item.note || '',
+          amount_usd: Number(item.amountUsd) || 0,
+          updated_at: new Date().toISOString(),
+        };
+      }
+
+      function setSyncIndicator(mode, label) {
+        state.syncState = mode;
+        const dot = document.getElementById('syncStatusDot');
+        const txt = document.getElementById('syncStatusText');
+        const badge = document.getElementById('syncCodeBadge');
+        if (badge) badge.textContent = state.cloudCfg.tripCode || DEFAULT_CLOUD_CFG.tripCode;
+        if (!dot || !txt) return;
+
+        dot.className = 'inline-block h-2.5 w-2.5 rounded-full';
+        txt.className = 'font-semibold';
+
+        if (mode === 'syncing') {
+          dot.classList.add('bg-walnut');
+          txt.classList.add('text-walnut');
+          txt.textContent = label || '☁️ 同步中...';
+        } else if (mode === 'offline') {
+          dot.classList.add('bg-terracotta');
+          txt.classList.add('text-terracotta');
+          txt.textContent = label || '☁️ 離線／待連線';
+        } else {
+          dot.classList.add('bg-forest');
+          txt.classList.add('text-forest');
+          txt.textContent = label || '☁️ 已同步雲端';
+        }
+      }
+
+      async function pullFromCloud(showSuccessToast) {
+        if (!hasCloudConfigured()) {
+          setSyncIndicator('offline', '☁️ 未設定雲端');
+          return false;
+        }
+        setSyncIndicator('syncing', '☁️ 讀取雲端帳目...');
+        try {
+          const baseUrl = getRestBaseUrl();
+          const code = encodeURIComponent(state.cloudCfg.tripCode);
+          const endpoint = `${baseUrl}/${TABLE_NAME}?trip_code=eq.${code}&order=created_at.desc`;
+          const res = await fetch(endpoint, {
+            method: 'GET',
+            headers: getCloudHeaders(),
+          });
+          if (!res.ok) {
+            throw new Error('HTTP ' + res.status);
+          }
+          const rows = await res.json();
+          if (Array.isArray(rows)) {
+            if (rows.length > 0) {
+              state.items = rows.map(mapRowToItem);
+              saveItems();
+            } else if (state.items.length > 0) {
+              // 若雲端資料表目前為空且本機有資料，順便推送一次方便初次啟用
+              await pushAllItemsToCloud();
+            }
+          }
+          setSyncIndicator('synced', '☁️ 已同步雲端');
+          renderAll();
+          if (showSuccessToast) {
+            showToast(`已同步最新帳目（共 ${state.items.length} 筆）`);
+          }
+          return true;
+        } catch (err) {
+          setSyncIndicator('offline', '☁️ 雲端連線未就緒（本機可用）');
+          if (showSuccessToast) {
+            showToast('無法連線雲端資料表，請確認 SQL 建表與 RLS 是否已執行', 'warn');
+          }
+          return false;
+        }
+      }
+
+      async function pushItemToCloud(item) {
+        if (!hasCloudConfigured()) return false;
+        setSyncIndicator('syncing', '☁️ 上傳中...');
+        try {
+          const baseUrl = getRestBaseUrl();
+          const endpoint = `${baseUrl}/${TABLE_NAME}?on_conflict=id`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: getCloudHeaders('resolution=merge-duplicates,return=representation'),
+            body: JSON.stringify([mapItemToRow(item)]),
+          });
+          if (!res.ok) {
+            throw new Error('HTTP ' + res.status);
+          }
+          setSyncIndicator('synced', '☁️ 已同步雲端');
+          return true;
+        } catch (err) {
+          setSyncIndicator('offline', '☁️ 暫存本機（待同步）');
+          return false;
+        }
+      }
+
+      async function pushAllItemsToCloud() {
+        if (!hasCloudConfigured() || !state.items.length) return false;
+        setSyncIndicator('syncing', '☁️ 批次上傳中...');
+        try {
+          const baseUrl = getRestBaseUrl();
+          const endpoint = `${baseUrl}/${TABLE_NAME}?on_conflict=id`;
+          const payload = state.items.map(mapItemToRow);
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: getCloudHeaders('resolution=merge-duplicates,return=minimal'),
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          setSyncIndicator('synced', '☁️ 已同步雲端');
+          return true;
+        } catch (err) {
+          setSyncIndicator('offline', '☁️ 雲端連線未就緒');
+          return false;
+        }
+      }
+
+      async function deleteItemFromCloud(itemId) {
+        if (!hasCloudConfigured()) return false;
+        setSyncIndicator('syncing', '☁️ 同步刪除中...');
+        try {
+          const baseUrl = getRestBaseUrl();
+          const endpoint = `${baseUrl}/${TABLE_NAME}?id=eq.${encodeURIComponent(itemId)}`;
+          const res = await fetch(endpoint, {
+            method: 'DELETE',
+            headers: getCloudHeaders('return=minimal'),
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          setSyncIndicator('synced', '☁️ 已同步雲端');
+          return true;
+        } catch (err) {
+          setSyncIndicator('offline', '☁️ 雲端連線未就緒');
+          return false;
         }
       }
 
@@ -754,10 +962,9 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
           el.classList.add('hidden');
-        }, 2600);
+        }, 2800);
       }
 
-      // 計算儀表板與分帳結算（只算 scope === 'shared'）
       function computeSummary(items) {
         let sharedTotalUsd = 0;
         let rubyPaidSharedUsd = 0;
@@ -783,10 +990,6 @@
           }
         }
 
-        // 每人應負擔共同支出的一半：
-        // Ruby 淨墊付額 = rubyPaidSharedUsd - (sharedTotalUsd / 2) = (rubyPaidSharedUsd - terencePaidSharedUsd) / 2
-        // 若 netRuby > 0，代表 Ruby 多墊了錢，Terence 需給 Ruby netRuby；
-        // 若 netRuby < 0，代表 Terence 多墊了錢，Ruby 需給 Terence (-netRuby)。
         const netRuby = (rubyPaidSharedUsd - terencePaidSharedUsd) / 2;
         const grandTotalUsd = sharedTotalUsd + rubyPersonalUsd + terencePersonalUsd;
 
@@ -839,7 +1042,6 @@
         document.getElementById('rateInput').value = state.rate;
         document.getElementById('dateInput').value = state.form.date;
 
-        // 日期快選 pill 樣式
         document.querySelectorAll('.date-pill').forEach((btn) => {
           const active = btn.dataset.date === state.form.date;
           btn.className = active
@@ -847,7 +1049,6 @@
             : 'date-pill rounded-xl border border-linewarm bg-cream text-ink hover:border-walnut px-3 py-1.5 text-xs font-semibold transition';
         });
 
-        // 歸屬按鈕樣式
         const scopeSharedBtn = document.getElementById('scopeSharedBtn');
         const scopePersonalBtn = document.getElementById('scopePersonalBtn');
         const personalOwnerRow = document.getElementById('personalOwnerRow');
@@ -867,7 +1068,6 @@
           scopeHint.className = 'text-[11px] font-medium text-terracotta';
         }
 
-        // 個人歸屬人切換按鈕
         const ownerRubyBtn = document.getElementById('personalOwnerRubyBtn');
         const ownerTerenceBtn = document.getElementById('personalOwnerTerenceBtn');
         ownerRubyBtn.className = state.form.personalOwner === 'Ruby'
@@ -877,7 +1077,6 @@
           ? 'rounded-lg border border-terracotta bg-terracotta text-white px-3 py-1 text-xs font-bold transition'
           : 'rounded-lg border border-linewarm bg-card text-ink px-3 py-1 text-xs font-bold transition';
 
-        // 付款人按鈕樣式
         const payerRubyBtn = document.getElementById('payerRubyBtn');
         const payerTerenceBtn = document.getElementById('payerTerenceBtn');
         payerRubyBtn.className = state.form.payer === 'Ruby'
@@ -887,7 +1086,15 @@
           ? 'rounded-xl border-2 border-forest bg-forest text-white px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5'
           : 'rounded-xl border-2 border-linewarm bg-cream text-ink hover:border-walnut px-3 py-2.5 text-sm font-bold transition flex items-center justify-center gap-1.5';
 
-        // 分類 pill 樣式
+        const payCardBtn = document.getElementById('payCardBtn');
+        const payCashBtn = document.getElementById('payCashBtn');
+        payCardBtn.className = state.form.paymentMethod === '刷卡'
+          ? 'rounded-xl border-2 border-walnut bg-walnut text-white px-3 py-2 text-sm font-bold transition flex items-center justify-center gap-1.5'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink hover:border-walnut px-3 py-2 text-sm font-bold transition flex items-center justify-center gap-1.5';
+        payCashBtn.className = state.form.paymentMethod === '現金'
+          ? 'rounded-xl border-2 border-walnut bg-walnut text-white px-3 py-2 text-sm font-bold transition flex items-center justify-center gap-1.5'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink hover:border-walnut px-3 py-2 text-sm font-bold transition flex items-center justify-center gap-1.5';
+
         document.querySelectorAll('.cat-pill').forEach((btn) => {
           const active = btn.dataset.cat === state.form.category;
           btn.className = active
@@ -895,7 +1102,6 @@
             : 'cat-pill rounded-xl border border-linewarm bg-cream text-ink hover:border-walnut px-2.5 py-2 text-xs font-semibold transition flex flex-col items-center gap-0.5';
         });
 
-        // 項目快選標籤樣式
         document.querySelectorAll('.title-pill').forEach((btn) => {
           const active = btn.dataset.title === state.form.quickTitle;
           btn.className = active
@@ -903,7 +1109,6 @@
             : 'title-pill rounded-xl border border-linewarm bg-cream text-ink hover:border-walnut px-3 py-1.5 text-xs font-semibold transition';
         });
 
-        // 金額與即時台幣預覽
         const amtNum = parseFloat(state.form.amount);
         document.getElementById('liveTwdPreview').textContent = '≈ ' + formatTwd(Number.isFinite(amtNum) ? amtNum : 0);
       }
@@ -918,7 +1123,7 @@
           if (state.categoryFilter !== 'all' && item.category !== state.categoryFilter) return false;
 
           if (kw) {
-            const hay = `${item.title || ''} ${item.note || ''} ${item.category || ''} ${item.date || ''}`.toLowerCase();
+            const hay = `${item.title || ''} ${item.note || ''} ${item.category || ''} ${item.paymentMethod || ''} ${item.date || ''}`.toLowerCase();
             if (!hay.includes(kw)) return false;
           }
           return true;
@@ -975,11 +1180,13 @@
                     <span class="rounded-full bg-sand px-2 py-0.5 text-[11px] font-medium text-walnut">
                       ${icon} ${escapeHtml(item.category || '')}
                     </span>
+                    <span class="rounded-full border border-linewarm bg-card px-2 py-0.5 text-[11px] font-medium text-muted">
+                      ${(item.paymentMethod || '刷卡') === '現金' ? '💵 現金' : '💳 刷卡'}
+                    </span>
                   </div>
                   <div class="mt-1.5 text-sm font-bold text-ink truncate">
                     ${escapeHtml(item.title || item.category || '未命名支出')}
                   </div>
-                  <!-- 事後直接點選加註或修改備註 -->
                   <button
                     type="button"
                     data-note-id="${escapeHtml(item.id)}"
@@ -1013,14 +1220,11 @@
                     <button
                       type="button"
                       data-edit-id="${escapeHtml(item.id)}"
-                      class="edit-item-btn inline-flex items-center justify-center rounded-lg border border-linewarm bg-card p-1.5 text-walnut hover:border-walnut hover:bg-sand transition"
+                      class="edit-item-btn inline-flex items-center justify-center rounded-lg border border-linewarm bg-card px-2 py-1 text-xs font-bold text-walnut hover:border-walnut hover:bg-sand transition"
                       aria-label="編輯這筆紀錄"
                       title="編輯紀錄"
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
-                        <path d="m15 5 4 4"></path>
-                      </svg>
+                      ✎ 編輯
                     </button>
                     <button
                       type="button"
@@ -1037,14 +1241,10 @@
           })
           .join('');
 
-        // 綁定鉛筆編輯按鈕
         listEl.querySelectorAll('.edit-item-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            openEditModal(btn.dataset.editId);
-          });
+          btn.addEventListener('click', () => openEditModal(btn.dataset.editId));
         });
 
-        // 綁定事後行內加註／修改備註
         listEl.querySelectorAll('.inline-note-trigger').forEach((triggerBtn) => {
           triggerBtn.addEventListener('click', () => {
             const targetId = triggerBtn.dataset.noteId;
@@ -1068,19 +1268,19 @@
           const inputEl = editorBox.querySelector('.inline-note-input');
           const saveBtn = editorBox.querySelector('.inline-note-save');
 
-          const commitInlineNote = () => {
+          const commitInlineNote = async () => {
             const idx = state.items.findIndex((it) => it.id === itemId);
             if (idx === -1) return;
             const nextNote = inputEl ? inputEl.value.trim() : '';
-            state.items[idx] = { ...state.items[idx], note: nextNote };
+            const updatedItem = { ...state.items[idx], note: nextNote };
+            state.items[idx] = updatedItem;
             saveItems();
             renderLedger();
-            showToast(nextNote ? '已更新備註' : '已清除備註');
+            const synced = await pushItemToCloud(updatedItem);
+            showToast(synced ? '已更新備註並同步雲端' : (nextNote ? '已更新備註（本機）' : '已清除備註（本機）'));
           };
 
-          if (saveBtn) {
-            saveBtn.addEventListener('click', commitInlineNote);
-          }
+          if (saveBtn) saveBtn.addEventListener('click', commitInlineNote);
           if (inputEl) {
             inputEl.addEventListener('keydown', (e) => {
               if (e.key === 'Enter') {
@@ -1093,16 +1293,14 @@
           }
         });
 
-        // 綁定刪除按鈕
         listEl.querySelectorAll('.del-item-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const targetId = btn.dataset.delId;
-            if (state.editingId === targetId) {
-              closeEditModal();
-            }
+            if (state.editingId === targetId) closeEditModal();
             state.items = state.items.filter((it) => it.id !== targetId);
             saveItems();
             renderAll();
+            await deleteItemFromCloud(targetId);
             showToast('已刪除該筆記帳');
           });
         });
@@ -1141,6 +1339,15 @@
         payerTerence.className = d.payer === 'Terence'
           ? 'rounded-xl border-2 border-forest bg-forest text-white px-3 py-2 text-xs font-bold transition'
           : 'rounded-xl border-2 border-linewarm bg-cream text-ink px-3 py-2 text-xs font-bold transition';
+
+        const editPayCard = document.getElementById('editPayCardBtn');
+        const editPayCash = document.getElementById('editPayCashBtn');
+        editPayCard.className = (d.paymentMethod || '刷卡') === '刷卡'
+          ? 'rounded-xl border-2 border-walnut bg-walnut text-white px-3 py-2 text-xs font-bold transition'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink px-3 py-2 text-xs font-bold transition';
+        editPayCash.className = (d.paymentMethod || '刷卡') === '現金'
+          ? 'rounded-xl border-2 border-walnut bg-walnut text-white px-3 py-2 text-xs font-bold transition'
+          : 'rounded-xl border-2 border-linewarm bg-cream text-ink px-3 py-2 text-xs font-bold transition';
       }
 
       function openEditModal(itemId) {
@@ -1154,6 +1361,7 @@
           scope: isPersonal ? 'personal' : 'shared',
           personalOwner: isPersonal ? (target.personalOwner || target.payer || 'Ruby') : 'Ruby',
           payer: target.payer || 'Ruby',
+          paymentMethod: target.paymentMethod === '現金' ? '現金' : '刷卡',
           category: target.category || '餐飲',
           title: target.title || '',
           note: target.note || '',
@@ -1178,7 +1386,7 @@
         document.getElementById('editModal').classList.add('hidden');
       }
 
-      function handleSaveEditedItem() {
+      async function handleSaveEditedItem() {
         if (!state.editingId) return;
         const idx = state.items.findIndex((it) => it.id === state.editingId);
         if (idx === -1) {
@@ -1200,22 +1408,25 @@
         const chosenDate = document.getElementById('editDateInput').value || '2026-12-30';
         const isPersonal = state.editDraft.scope === 'personal';
 
-        state.items[idx] = {
+        const updatedItem = {
           ...state.items[idx],
           date: chosenDate,
           scope: isPersonal ? 'personal' : 'shared',
           personalOwner: isPersonal ? (state.editDraft.personalOwner || 'Ruby') : null,
           payer: state.editDraft.payer || 'Ruby',
+          paymentMethod: state.editDraft.paymentMethod === '現金' ? '現金' : '刷卡',
           category: chosenCategory,
           title: chosenTitle,
           note: chosenNote,
           amountUsd: Math.round(amt * 100) / 100,
         };
 
+        state.items[idx] = updatedItem;
         saveItems();
         closeEditModal();
         renderAll();
-        showToast(`已更新「${chosenTitle}」`);
+        const synced = await pushItemToCloud(updatedItem);
+        showToast(synced ? `已更新「${chosenTitle}」並同步雲端` : `已更新「${chosenTitle}」（本機）`);
       }
 
       function escapeHtml(str) {
@@ -1233,8 +1444,7 @@
         renderLedger();
       }
 
-      // 儲存新的一筆花費
-      function handleSaveExpense() {
+      async function handleSaveExpense() {
         const amountInput = document.getElementById('amountInput');
         const titleInput = document.getElementById('titleInput');
         const noteInput = document.getElementById('noteInput');
@@ -1261,6 +1471,7 @@
           scope: isPersonal ? 'personal' : 'shared',
           personalOwner,
           payer: state.form.payer,
+          paymentMethod: state.form.paymentMethod === '現金' ? '現金' : '刷卡',
           category: state.form.category,
           title: chosenTitle,
           note: noteInput.value.trim(),
@@ -1270,7 +1481,6 @@
         state.items.unshift(newItem);
         saveItems();
 
-        // 重置金額與暫存文字，保留日期、歸屬與分類以利連續快記
         state.form.amount = '';
         state.form.quickTitle = '';
         amountInput.value = '';
@@ -1284,14 +1494,15 @@
         void card.offsetWidth;
         card.classList.add('animate-pop');
 
+        const synced = await pushItemToCloud(newItem);
         const tagDesc = isPersonal ? `${personalOwner}個人（不平分）` : `共同平分・${newItem.payer}付`;
-        showToast(`已記下 ${chosenTitle} ${formatUsd(newItem.amountUsd)}（${tagDesc}）`);
+        const syncNote = synced ? '已同步雲端' : '先存本機';
+        showToast(`已記下 ${chosenTitle} ${formatUsd(newItem.amountUsd)}（${tagDesc}・${syncNote}）`);
       }
 
-      // 產生 Google Sheet 可直接貼上的 Tab 分隔文字
       function buildTsvRows(items) {
         const rate = getActiveRate();
-        const header = ['日期', '分帳歸屬', '付款人', '類別', '項目', '金額(USD)', '約合台幣(TWD)', '備註'].join('\t');
+        const header = ['日期', '分帳歸屬', '付款人', '支付方式', '類別', '項目', '金額(USD)', '約合台幣(TWD)', '備註'].join('\t');
         const rows = items.map((it) => {
           const amt = Number(it.amountUsd) || 0;
           const twd = Math.round(amt * rate);
@@ -1300,6 +1511,7 @@
             it.date || '',
             scopeLabel,
             it.payer || '',
+            it.paymentMethod || '刷卡',
             it.category || '',
             it.title || '',
             amt.toFixed(2),
@@ -1357,7 +1569,7 @@
         }
         const rate = getActiveRate();
         const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const header = ['日期', '分帳歸屬', '付款人', '類別', '項目', '金額(USD)', '約合台幣(TWD)', '備註'].map(escapeCsv).join(',');
+        const header = ['日期', '分帳歸屬', '付款人', '支付方式', '類別', '項目', '金額(USD)', '約合台幣(TWD)', '備註'].map(escapeCsv).join(',');
         const lines = targetItems.map((it) => {
           const amt = Number(it.amountUsd) || 0;
           const twd = Math.round(amt * rate);
@@ -1366,6 +1578,7 @@
             it.date || '',
             scopeLabel,
             it.payer || '',
+            it.paymentMethod || '刷卡',
             it.category || '',
             it.title || '',
             amt.toFixed(2),
@@ -1387,8 +1600,38 @@
         showToast(`已下載 ${targetItems.length} 筆 CSV 檔`);
       }
 
+      function syncCloudInputsFromState() {
+        document.getElementById('sbUrlInput').value = state.cloudCfg.url;
+        document.getElementById('sbKeyInput').value = state.cloudCfg.key;
+        document.getElementById('tripCodeInput').value = state.cloudCfg.tripCode;
+        document.getElementById('syncCodeBadge').textContent = state.cloudCfg.tripCode;
+      }
+
       function bindEvents() {
-        // 匯率輸入
+        document.getElementById('toggleCloudSettingsBtn').addEventListener('click', () => {
+          syncCloudInputsFromState();
+          document.getElementById('cloudSettingsPanel').classList.toggle('hidden');
+        });
+
+        document.getElementById('saveCloudConfigBtn').addEventListener('click', async () => {
+          const nextUrl = document.getElementById('sbUrlInput').value.trim();
+          const nextKey = document.getElementById('sbKeyInput').value.trim();
+          const nextCode = document.getElementById('tripCodeInput').value.trim() || DEFAULT_CLOUD_CFG.tripCode;
+          state.cloudCfg = {
+            url: nextUrl || DEFAULT_CLOUD_CFG.url,
+            key: nextKey || DEFAULT_CLOUD_CFG.key,
+            tripCode: nextCode,
+          };
+          saveCloudCfg(state.cloudCfg);
+          syncCloudInputsFromState();
+          document.getElementById('cloudSettingsPanel').classList.add('hidden');
+          await pullFromCloud(true);
+        });
+
+        document.getElementById('manualSyncBtn').addEventListener('click', async () => {
+          await pullFromCloud(true);
+        });
+
         document.getElementById('rateInput').addEventListener('input', (e) => {
           const val = parseFloat(e.target.value);
           if (Number.isFinite(val) && val > 0) {
@@ -1400,7 +1643,6 @@
           }
         });
 
-        // 日期輸入與快選
         document.getElementById('dateInput').addEventListener('change', (e) => {
           state.form.date = e.target.value;
           renderQuickForm();
@@ -1413,7 +1655,6 @@
           });
         });
 
-        // 歸屬切換：共同平分 vs 個人（不平分）
         document.getElementById('scopeSharedBtn').addEventListener('click', () => {
           state.form.scope = 'shared';
           renderQuickForm();
@@ -1421,12 +1662,10 @@
 
         document.getElementById('scopePersonalBtn').addEventListener('click', () => {
           state.form.scope = 'personal';
-          // 智慧預設付款人為目前選定的個人歸屬人，省去多點一次
           state.form.payer = state.form.personalOwner;
           renderQuickForm();
         });
 
-        // 個人歸屬人切換
         document.getElementById('personalOwnerRubyBtn').addEventListener('click', () => {
           state.form.personalOwner = 'Ruby';
           state.form.payer = 'Ruby';
@@ -1439,7 +1678,6 @@
           renderQuickForm();
         });
 
-        // 付款人切換
         document.getElementById('payerRubyBtn').addEventListener('click', () => {
           state.form.payer = 'Ruby';
           renderQuickForm();
@@ -1450,7 +1688,16 @@
           renderQuickForm();
         });
 
-        // 分類切換
+        document.getElementById('payCardBtn').addEventListener('click', () => {
+          state.form.paymentMethod = '刷卡';
+          renderQuickForm();
+        });
+
+        document.getElementById('payCashBtn').addEventListener('click', () => {
+          state.form.paymentMethod = '現金';
+          renderQuickForm();
+        });
+
         document.querySelectorAll('.cat-pill').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.form.category = btn.dataset.cat;
@@ -1458,7 +1705,6 @@
           });
         });
 
-        // 金額輸入與快捷累加
         const amountInput = document.getElementById('amountInput');
         amountInput.addEventListener('input', (e) => {
           state.form.amount = e.target.value;
@@ -1484,7 +1730,6 @@
         document.getElementById('clearAmountBtn').addEventListener('click', clearAmt);
         document.getElementById('resetZeroBtn').addEventListener('click', clearAmt);
 
-        // 項目快選標籤
         const titleInput = document.getElementById('titleInput');
         document.querySelectorAll('.title-pill').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1512,10 +1757,8 @@
           state.form.note = e.target.value;
         });
 
-        // 儲存按鈕
         document.getElementById('saveExpenseBtn').addEventListener('click', handleSaveExpense);
 
-        // 篩選分頁
         document.querySelectorAll('.filter-tab').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.filter = btn.dataset.filter;
@@ -1533,34 +1776,30 @@
           renderLedger();
         });
 
-        // 複製至 Google Sheet 與匯出 CSV
         document.getElementById('copySheetBtn').addEventListener('click', handleCopyForSheet);
         document.getElementById('exportCsvBtn').addEventListener('click', handleExportCsv);
 
-        // 示範資料 / 清空切換
-        document.getElementById('toggleSampleBtn').addEventListener('click', () => {
+        document.getElementById('toggleSampleBtn').addEventListener('click', async () => {
           if (state.items.length > 0) {
             state.items = [];
             saveItems();
             renderAll();
-            showToast('已清空所有紀錄（再按一次「示範/清空」可載入範例）', 'warn');
+            showToast('已清空本機顯示清單（再按一次可載入範例）', 'warn');
           } else {
             state.items = SAMPLE_ITEMS.slice();
             saveItems();
             renderAll();
+            await pushAllItemsToCloud();
             showToast('已載入示範記帳資料');
           }
         });
 
-        // 編輯彈窗互動事件
         document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
         document.getElementById('cancelEditModalBtn').addEventListener('click', closeEditModal);
         document.getElementById('saveEditModalBtn').addEventListener('click', handleSaveEditedItem);
 
         document.getElementById('editModal').addEventListener('click', (e) => {
-          if (e.target.id === 'editModal') {
-            closeEditModal();
-          }
+          if (e.target.id === 'editModal') closeEditModal();
         });
 
         document.getElementById('editScopeSharedBtn').addEventListener('click', () => {
@@ -1595,10 +1834,22 @@
           state.editDraft.payer = 'Terence';
           renderEditModal();
         });
+
+        document.getElementById('editPayCardBtn').addEventListener('click', () => {
+          state.editDraft.paymentMethod = '刷卡';
+          renderEditModal();
+        });
+
+        document.getElementById('editPayCashBtn').addEventListener('click', () => {
+          state.editDraft.paymentMethod = '現金';
+          renderEditModal();
+        });
       }
 
       bindEvents();
+      syncCloudInputsFromState();
       renderAll();
+      pullFromCloud(false);
     })();
   </script>
 </body>
